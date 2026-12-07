@@ -27,8 +27,8 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import {
-  POLICY_LEN, createInferClient, crossCheckRoot, entropyOf, floatsHash, fmtDuration,
-  klDivergence, loadWasm, parseArgs, runLockStep, stateFromHistory, totalVariation, visitTarget
+  POLICY_LEN, crossCheckRoot, entropyOf, floatsHash, fmtDuration,
+  klDivergence, loadWasm, parseArgs, runLockStep, stateFromHistory, totalVariation, verifyCheckpoint, visitTarget
 } from './distill-lib.mjs';
 
 const args = parseArgs(process.argv.slice(2), {
@@ -54,20 +54,30 @@ if (!existsSync(pliesPath)) throw new Error(`no plies.jsonl in ${args.in}; run d
 const plies = readFileSync(pliesPath, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const wanted = args.limit > 0 ? plies.slice(0, args.limit) : plies;
 
-if (args.fresh && existsSync(outPath)) writeFileSync(outPath, '');
+const { sha256: checkpointSha256, modelSha256: checkpointModelSha256, infer, stats: inferStats } =
+  await verifyCheckpoint({ url: args.infer, checkpoint: args.checkpoint, maxSockets: 2 });
 const done = new Set();
-if (existsSync(outPath)) {
+if (!args.fresh && existsSync(outPath)) {
+  // Check even rows outside this run's limit: the entire file must share one teacher.
   for (const line of readFileSync(outPath, 'utf8').split('\n')) {
-    if (line) done.add(JSON.parse(line).idx);
+    if (!line) continue;
+    let row;
+    try { row = JSON.parse(line); } catch {
+      throw new Error(`REFUSED: invalid row in ${outPath}; rerun with --fresh`);
+    }
+    if (row?.checkpointSha256 !== checkpointSha256) {
+      throw new Error(`REFUSED: row ${row?.idx} in ${outPath} has checkpointSha256 ${row?.checkpointSha256},`
+        + ` expected ${checkpointSha256}; rerun with --fresh`);
+    }
+    done.add(row.idx);
   }
 }
 const todo = wanted.filter((p) => !done.has(p.idx));
 
 const { wasm, memory, build } = await loadWasm();
-const { infer, stats: inferStats } = createInferClient({
-  url: args.infer, checkpoint: args.checkpoint, maxSockets: 2
-});
-console.log(`[relabel] wasm ${build}  net ${args.checkpoint} at ${args.infer}`);
+if (args.fresh && existsSync(outPath)) writeFileSync(outPath, '');
+console.log(`[relabel] wasm ${build}  net ${args.checkpoint} at ${args.infer}`
+  + ` sha256=${checkpointSha256} modelSha256=${checkpointModelSha256}`);
 console.log(`[relabel] ${todo.length} of ${wanted.length} positions to do `
   + `(${done.size} already present) at sims=${args.sims} `
   + `considered=${args.considered || 'as-collected'} slots=${args.slots} -> ${outPath}`);
@@ -153,6 +163,7 @@ class RelabelSession {
     totals.simsUsedSum += result.simsUsed;
 
     appendFileSync(outPath, `${JSON.stringify({
+      checkpointSha256,
       idx: rec.idx, game: rec.game, ply: rec.ply, sims: args.sims,
       considered: args.considered || rec.considered, seed: result.spec.seed,
       simsUsed: result.simsUsed, leaves: result.leaves,
@@ -200,6 +211,7 @@ const wall = performance.now() - started;
 const n = Math.max(1, totals.positions);
 const meta = {
   step: 'relabel',
+  checkpoint: args.checkpoint, checkpointSha256, checkpointModelSha256,
   tag,
   wasmBuild: build,
   config: { ...args },

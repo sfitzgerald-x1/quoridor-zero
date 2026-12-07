@@ -102,6 +102,32 @@ export async function loadWasm(root = REPO_ROOT, dir = process.env.QZ_DISTILL_WA
 }
 
 // ------------------------------------------------------------- inference
+/** Pin both the file and its inference tensors before a run uses this endpoint. */
+export async function verifyCheckpoint({ checkpoint, url, maxSockets }) {
+  const healthUrl = url.replace(/\/$/, '') + '/healthz';
+  const response = await fetch(healthUrl, {
+    headers: { 'x-checkpoint': checkpoint }, signal: AbortSignal.timeout(10_000)
+  });
+  if (!response.ok) throw new Error(`REFUSED: ${checkpoint} health check returned ${response.status}`);
+  let health;
+  try { health = await response.json(); } catch {
+    throw new Error(`REFUSED: invalid JSON at ${healthUrl} for '${checkpoint}'`);
+  }
+  const { ok, version, sha256, modelSha256 } = health ?? {};
+  if (ok !== true || version !== checkpoint) {
+    throw new Error(`REFUSED: expected checkpoint '${checkpoint}' at ${healthUrl}, got '${version}' (ok=${ok})`);
+  }
+  for (const [name, digest] of Object.entries({ sha256, modelSha256 })) {
+    if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) {
+      throw new Error(`REFUSED: '${checkpoint}' has invalid ${name} at ${healthUrl} (${digest})`);
+    }
+  }
+  return {
+    sha256, modelSha256,
+    ...createInferClient({ url, checkpoint, maxSockets, expectedSha256: sha256, expectedModelSha256: modelSha256 })
+  };
+}
+
 /**
  * A BATCHED inference client. `infer(features, n)` sends n * 810 floats and
  * returns n * (209 + 1) floats: policy logits then value, per position.
@@ -112,7 +138,9 @@ export async function loadWasm(root = REPO_ROOT, dir = process.env.QZ_DISTILL_WA
  * copyBytesFrom, not Buffer.from -- the latter coerces each float to one byte
  * and silently sends a quarter of the data.
  */
-export function createInferClient({ url = 'http://127.0.0.1:8301', checkpoint = '', expectedSha256, maxSockets = 4 } = {}) {
+export function createInferClient({
+  url = 'http://127.0.0.1:8301', checkpoint = '', expectedSha256, expectedModelSha256, maxSockets = 4
+} = {}) {
   const target = new URL(`${String(url).replace(/\/$/, '')}/infer`);
   const agent = new http.Agent({ keepAlive: true, maxSockets, noDelay: true });
   const stats = { calls: 0, positions: 0, ms: 0 };
@@ -136,6 +164,9 @@ export function createInferClient({ url = 'http://127.0.0.1:8301', checkpoint = 
           if (res.statusCode !== 200) return reject(new Error(`infer ${res.statusCode}: ${buf}`));
           if (expectedSha256 && res.headers['x-checkpoint-sha256'] !== expectedSha256) {
             return reject(new Error(`REFUSED: inference for '${checkpoint}' expected SHA-256 ${expectedSha256}, got ${res.headers['x-checkpoint-sha256'] ?? 'no digest'}`));
+          }
+          if (expectedModelSha256 && res.headers['x-model-sha256'] !== expectedModelSha256) {
+            return reject(new Error(`REFUSED: inference for '${checkpoint}' expected model SHA-256 ${expectedModelSha256}, got ${res.headers['x-model-sha256'] ?? 'no digest'}`));
           }
           resolve(new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4));
         });
