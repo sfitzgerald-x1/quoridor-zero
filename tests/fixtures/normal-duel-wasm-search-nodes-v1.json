@@ -1,0 +1,141 @@
+{
+  "fixtureFormat": "normal-duel-wasm-search-nodes-v1-1.3.0",
+  "ruleset": "normal-duel-v1",
+  "caseId": "initial-standard-a-non-power-of-two-tt",
+  "request": {
+    "config": {
+      "ruleset": "normal-duel-v1",
+      "rows": 9,
+      "columns": 9,
+      "start": {"A": {"r": 8, "c": 4}, "B": {"r": 0, "c": 4}},
+      "goalRows": {"A": 0, "B": 8},
+      "initialStock": {"A": 10, "B": 10},
+      "jumpRule": "permissive-adjacent-exit-v1",
+      "repetitionThreshold": 3,
+      "plyCap": 200,
+      "firstPlayer": "A"
+    },
+    "state": {
+      "position": {
+        "pawns": {"A": {"r": 8, "c": 4}, "B": {"r": 0, "c": 4}},
+        "walls": [],
+        "stock": {"A": 10, "B": 10},
+        "turn": "A"
+      },
+      "positionKey": "[\"normal-duel-v1\",9,9,76,4,0,8,10,10,\"permissive-adjacent-exit-v1\",3,200,\"A\",76,4,[],[],10,10,\"A\"]",
+      "ply": 0,
+      "historyStartPly": 0,
+      "repetitionCounts": [{
+        "positionKey": "[\"normal-duel-v1\",9,9,76,4,0,8,10,10,\"permissive-adjacent-exit-v1\",3,200,\"A\",76,4,[],[],10,10,\"A\"]",
+        "count": 1
+      }],
+      "outcome": {"kind": "ongoing"}
+    },
+    "nodeBudget": 4096,
+    "options": {
+      "maxDepth": 6,
+      "transpositionCapacity": 1009,
+      "aspirationWindow": 64
+    }
+  },
+  "report": {
+    "action": {"kind": "pawn", "to": {"r": 7, "c": 4}},
+    "actionCode": 67,
+    "score": 94,
+    "completedDepth": 1,
+    "nodes": 4096,
+    "stopped": true,
+    "principalVariation": [67],
+    "committedIterationNodes": [134],
+    "committedIterationScores": [94],
+    "diagnostics": {
+      "rootActionCount": 131,
+      "staticLeafCount": 3898,
+      "immediateGoalHorizonHits": 0,
+      "zeroWallOracleQueries": 0,
+      "zeroWallOracleSolutions": 0,
+      "zeroWallOracleQuotaBackoffs": 0,
+      "zeroWallOraclePostBackoffMemoHits": 0,
+      "zeroWallOraclePostBackoffMemoMisses": 0,
+      "zeroWallOraclePostBackoffParentExhaustions": 0,
+      "ttProbes": 198,
+      "ttHits": 131,
+      "ttBoundCutoffs": 95,
+      "betaCutoffs": 98,
+      "pvsResearches": 8,
+      "aspirationResearches": 1,
+      "repetitionHintOnlyProbes": 2
+    }
+  },
+  "defaultHorizon": {
+    "request": {
+      "config": {
+        "ruleset": "normal-duel-v1",
+        "rows": 7,
+        "columns": 7,
+        "start": {"A": {"r": 6, "c": 3}, "B": {"r": 0, "c": 3}},
+        "goalRows": {"A": 0, "B": 6},
+        "initialStock": {"A": 1, "B": 0},
+        "jumpRule": "permissive-adjacent-exit-v1",
+        "repetitionThreshold": 3,
+        "plyCap": 64,
+        "firstPlayer": "A"
+      },
+      "state": {
+        "position": {
+          "pawns": {"A": {"r": 6, "c": 2}, "B": {"r": 5, "c": 3}},
+          "walls": [],
+          "stock": {"A": 1, "B": 0},
+          "turn": "A"
+        },
+        "positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",44,38,[],[],1,0,\"A\"]",
+        "ply": 10,
+        "historyStartPly": 0,
+        "repetitionCounts": [
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",44,10,[],[],1,0,\"A\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",44,17,[],[],1,0,\"B\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",44,24,[],[],1,0,\"A\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",44,3,[],[],1,0,\"B\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",44,31,[],[],1,0,\"B\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",44,38,[],[],1,0,\"A\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",45,10,[],[],1,0,\"B\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",45,17,[],[],1,0,\"A\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",45,24,[],[],1,0,\"B\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",45,3,[],[],1,0,\"A\"]", "count": 1},
+          {"positionKey": "[\"normal-duel-v1\",7,7,45,3,0,6,1,0,\"permissive-adjacent-exit-v1\",3,64,\"A\",45,31,[],[],1,0,\"A\"]", "count": 1}
+        ],
+        "outcome": {"kind": "ongoing"}
+      },
+      "nodeBudget": 4096
+    },
+    "report": {
+      "action": {"kind": "wall", "wall": "H-5-3"},
+      "actionCode": 82,
+      "score": -406,
+      "completedDepth": 1,
+      "nodes": 4096,
+      "stopped": true,
+      "principalVariation": [82],
+      "committedIterationNodes": [76],
+      "committedIterationScores": [-406],
+      "diagnostics": {
+        "rootActionCount": 75,
+        "staticLeafCount": 2,
+        "immediateGoalHorizonHits": 73,
+        "zeroWallOracleQueries": 1,
+        "zeroWallOracleSolutions": 0,
+        "zeroWallOracleQuotaBackoffs": 0,
+        "zeroWallOraclePostBackoffMemoHits": 0,
+        "zeroWallOraclePostBackoffMemoMisses": 0,
+        "zeroWallOraclePostBackoffParentExhaustions": 0,
+        "ttProbes": 2,
+        "ttHits": 1,
+        "ttBoundCutoffs": 0,
+        "betaCutoffs": 0,
+        "pvsResearches": 0,
+        "aspirationResearches": 0,
+        "repetitionHintOnlyProbes": 1
+      }
+    }
+  }
+}

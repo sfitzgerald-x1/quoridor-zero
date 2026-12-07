@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f1e6">
+<title>Quoridor Zero &mdash; play the network</title>
+<style>
+:root {
+  --cell: 45px;
+  --gap: 9px;
+  --a: #ac4531;
+  --b: #156a75;
+  --subtle: #575e56;
+  --edge: #c8c5b8;
+  color: #242c26;
+  background: #f4f1e6;
+  font: 15px/1.45 'Source Sans 3', system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0; padding: 18px }
+header, #page { max-width: 1180px; margin: auto }
+header { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; padding-block: 8px 18px; border-bottom: 1px solid var(--edge) }
+h1 { font-family: 'Spectral', Georgia, serif; font-size: 2.2rem; line-height: 1; margin: 0 auto 0 0 }
+h2 { font-size: 1rem; margin: 0 0 .7rem }
+button, select { font: inherit; color: inherit; background: #fcfaf1; border: 1px solid #a2a799; padding: 6px 10px; border-radius: 4px; cursor: pointer }
+button:hover, select:hover { background: #e9eadb }
+:focus-visible { outline: 3px solid var(--b); outline-offset: 2px }
+#page { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 16px; padding-top: 18px }
+#left { grid-column: 2; grid-row: 1 }
+#lb, #right { display: grid; gap: 12px }
+.card { padding: 12px; border-block-start: 1px solid var(--edge) }
+.kv, #tally, .side, .tot, #hist > div, #glab { display: flex; justify-content: space-between; align-items: center; gap: 6px }
+.kv { margin-block: 3px }
+.hint, .who em, .tot span { display: block; color: var(--subtle); font-size: .85rem; font-style: normal }
+.side { padding: 6px; border-bottom: 3px solid transparent }
+.side.on { border-color: #71806e }
+#tally { padding-bottom: 8px }
+.dot { height: 12px; width: 12px; border-radius: 50% }
+.dot.A, .pawn.A, .wall.wA { background-color: var(--a) }
+.dot.B, .pawn.B, .wall.wB { background-color: var(--b) }
+#wrap { width: max-content; border: 1px solid #526256; background: #899385; padding: 9px; border-radius: 4px }
+#grid { position: relative; width: calc(9 * var(--cell) + 8 * var(--gap)); aspect-ratio: 1 }
+.sq, .slot, .wall, .pawn { position: absolute }
+.sq { width: var(--cell); height: var(--cell); background: #f0ead6; border-radius: 2px }
+.sq.gA { border-top: 3px solid var(--a) }
+.sq.gB { border-bottom: 3px solid var(--b) }
+.sq.tgt, .slot { cursor: pointer }
+.sq.tgt::before { content: ''; position: absolute; inset: 36%; background: #6b7766; border-radius: 50% }
+.sq.tgt:hover { background: #fffbeb }
+.pawn { width: calc(var(--cell) - 12px); height: calc(var(--cell) - 12px); border-radius: 50%; display: grid; place-items: center; color: white; font: bold 9px system-ui; z-index: 3 }
+.slot { z-index: 1 }
+.slot:hover { background: #fff4ab }
+.wall { z-index: 2; border-radius: 3px; background: #41473f }
+#status { padding: .75rem 0; font-weight: 650 }
+#hist { max-height: 13rem; overflow-y: auto; font-variant-numeric: tabular-nums }
+#hist > div { border-block-end: 1px dotted var(--edge) }
+#hist .mv { flex: 1 }
+#gauge { position: relative; height: 24px; background: #667a6e; color: white }
+#gfill { height: 100% }
+#glab { position: absolute; inset: 0; padding-inline: 5px; text-shadow: 0 1px 2px #303530 }
+#spark { display: block; width: 100%; height: 54px }
+#sims { width: 100%; accent-color: var(--b) }
+#measurement { margin-block: 8px }
+table { width: 100%; border-collapse: collapse; font-size: .85rem }
+td, th { padding: 4px 3px; text-align: left; border-bottom: 1px solid var(--edge) }
+.n { text-align: right }
+.tot > div { flex: 1 }
+.tot b { font: bold 1.45rem Georgia, serif }
+@media (max-width: 960px) {
+  #page { grid-template-columns: auto minmax(0, 1fr) }
+  #left { grid-column: 1 }
+  #right { grid-column: 2; grid-row: 1 / span 2 }
+  #lb { grid-column: 1; grid-row: 2 }
+}
+@media (max-width: 710px) {
+  #page { display: flex; flex-direction: column }
+  #left { order: -2 }
+  #right { order: -1 }
+  #lb, #right { width: 100% }
+}
+@media (max-width: 525px) { :root { --cell: 34px; --gap: 7px } body { padding: 9px } }
+@media (max-width: 399px) { :root { --cell: 27px; --gap: 6px } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quoridor Zero</h1>
+  <div class="chip" id="ckpt">loading&hellip;</div>
+    <select aria-label="Opponent" id="opp" class="chip" style="display:none"></select>
+</header>
+
+<div id="page">
+  <div id="lb">
+    <div class="card">
+      <div class="kv" style="font-size:12px"><span id="authTitle">you</span>
+        <b id="meName">—</b></div>
+      <div class="hint" id="meRec"></div>
+
+    </div>
+    <div class="card">
+      <h2>Local games</h2>
+      <div class="tot">
+        <div><b id="tHum">0</b><span>human</span></div>
+        <div><b id="tBot">0</b><span>network</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>last 10 games</h2>
+      <table><thead><tr><th>when</th><th>player</th><th>result</th></tr></thead>
+        <tbody id="recentBody"><tr><td colspan="3" style="color:var(--subtle)">no games yet</td></tr></tbody></table>
+    </div>
+    <div class="card">
+      <h2>all-time record</h2>
+      <table><thead><tr><th></th><th>player</th><th class="n">W</th><th class="n">L</th></tr></thead>
+        <tbody id="lbBody"><tr><td colspan="5" style="color:var(--subtle)">no games yet</td></tr></tbody></table>
+      <button id="lbMore" class="link" style="display:none"></button>
+    </div>
+  </div>
+  <div id="left">
+        <div id="tally">
+      <div class="side" id="sTop">
+        <div class="dot B" id="dTop"></div>
+        <div class="who" id="nTop">network<em id="gTop"></em></div>
+        <div class="bricks">Walls <span id="wTop">10</span></div>
+      </div>
+      <div class="side" id="sBot">
+        <div class="dot A" id="dBot"></div>
+        <div class="who" id="nBot">you<em id="gBot"></em></div>
+        <div class="bricks">Walls <span id="wBot">10</span></div>
+      </div>
+    </div>
+    <div id="wrap"><div id="grid"></div></div>
+    <div id="status">starting&hellip;</div>
+  </div>
+
+  <div id="right">
+    <div class="card">
+      <h2>who is winning</h2>
+      <div id="gauge"><div id="gfill"></div><div id="gmid"></div>
+        <div id="glab"><span id="glabL">you</span><span id="glabR">network</span></div></div>
+      <svg id="spark" viewBox="0 0 300 54" preserveAspectRatio="none"
+           aria-label="network confidence across the game"></svg>
+      <div class="hint" id="ghint">The network's own value estimate, sampled each time it
+        moves. One forward pass at the position &mdash; not the search's verdict.</div>
+    </div>
+
+    <div class="card">
+      <h2>Search</h2>
+      <div class="kv"><label for="sims">Simulations per move</label><output id="budget" for="sims">128</output></div>
+      <input id="sims" type="range" min="16" max="4096" step="16" value="128">
+      <p id="measurement" class="hint"></p>
+      <div class="kv"><span>checkpoint</span><b id="mCk">&mdash;</b></div>
+      <div class="kv"><span>device</span><b id="mDev">&mdash;</b></div>
+      <div class="kv"><span>last think</span><b id="mMs">&mdash;</b></div>
+      <div class="kv"><span>avg / move</span><b id="mAvg">&mdash;</b></div>
+    </div>
+
+    <div class="card">
+      <h2>history</h2>
+      <div id="hist"><div style="border:0;color:var(--subtle)">no moves yet</div></div>
+    </div>
+
+    <button id="act" class="danger">Forfeit</button>
+    <button id="resume" class="primary" style="margin-top:8px;display:none">Resume</button>
+    <div class="hint">Click a highlighted square to move, or a gap between squares to
+      place a wall. Sides are drawn at random each game. A wall can never seal a
+      player off entirely.</div>
+  </div>
+</div>
+
+<script type="module">
+import { createInitialState, applyAction, legalActions }
+  from '/js/normal-duel-engine.mjs';
+
+// Written out rather than imported from tests/: this page should not depend on test
+// fixtures, and it documents exactly the variant the network was trained on.
+// firstPlayer is A BY RULE -- see newGame() for how sides are randomised.
+const CONFIG = Object.freeze({
+  ruleset: 'normal-duel-v1', rows: 9, columns: 9,
+  start: { A: { r: 8, c: 4 }, B: { r: 0, c: 4 } },
+  goalRows: { A: 0, B: 8 }, initialStock: { A: 10, B: 10 },
+  jumpRule: 'permissive-adjacent-exit-v1', repetitionThreshold: 3,
+  plyCap: 200, firstPlayer: 'A'
+});
+let simulations = 128;
+const OPP_KEY = 'qz_play_opponent';
+let opponentId = localStorage.getItem(OPP_KEY) || '';
+let opponents = null;
+
+const $ = (id) => document.getElementById(id);
+const px = (n) => `${n}px`;
+const cssVar = (n) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n));
+const at = (i) => i * (cssVar('--cell') + cssVar('--gap'));
+
+let state, human = 'A', history = [], busy = false, trend = [], times = [];
+// An in-progress game survives a refresh. Only the SIDE and the MOVE LIST are
+// stored: the rules state, the confidence trend and the timings are all derived, so
+// replaying the list through the engine reproduces the position exactly and there is
+// no second source of truth to drift.
+const SKEY = 'qz_game';
+let me = { id: 'local', name: 'Local player' }, recorded = false, ckptLabel = '';
+let lbPlayers = [], lbExpanded = false;
+const LB_FOLD = 10;
+
+function renderPlayers() {
+  const rows = lbExpanded ? lbPlayers : lbPlayers.slice(0, LB_FOLD);
+  $('lbBody').innerHTML = rows.length ? rows.map((p, i) =>
+    `<tr><td class="rank">${i + 1}</td><td class="nm">${esc(p.name)}</td>`
+    + `<td class="n">${p.w}</td><td class="n">${p.l}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="color:var(--subtle)">no games yet</td></tr>';
+  const hidden = lbPlayers.length - LB_FOLD;
+  const more = $('lbMore');
+  if (hidden > 0) {
+    more.style.display = '';
+    more.textContent = lbExpanded ? 'show top 10' : `show all ${lbPlayers.length}`;
+  } else {
+    more.style.display = 'none';
+  }
+}
+const show = (id, on) => { $(id).style.display = on ? '' : 'none'; };
+
+function saveGame() {
+  try {
+    if (!state) return;
+    localStorage.setItem(SKEY, JSON.stringify({
+      v: 1, human, forfeited, trend, times, simulations,
+      history, over: over(), ts: Date.now()
+    }));
+  } catch { /* a full or blocked localStorage must not break play */ }
+}
+
+function restoreGame() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch { return false; }
+  if (!d || d.v !== 1 || !Array.isArray(d.history) || d.over) return false;
+  try {
+    if (Number.isInteger(d.simulations) && d.simulations >= 16 && d.simulations <= 4096) {
+      simulations = d.simulations;
+      $('sims').value = String(simulations);
+      $('budget').textContent = simulations;
+    }
+    human = d.human === 'B' ? 'B' : 'A';
+    state = createInitialState(CONFIG);
+    for (const m of d.history) {
+      if (m.type === 'move') state = applyAction(CONFIG, state, { kind: 'pawn', to: { r: m.r, c: m.c } });
+      else if (m.type === 'wall') state = applyAction(CONFIG, state, { kind: 'wall', wall: m.k });
+    }
+    history = d.history; trend = d.trend || []; times = d.times || [];
+    forfeited = !!d.forfeited; armed = false; recorded = false; stalled = false;
+  } catch {
+    // A stored game that no longer replays (a rules change, a corrupted entry) is
+    // discarded rather than half-loaded into an inconsistent board.
+    localStorage.removeItem(SKEY);
+    return false;
+  }
+  return true;
+}
+
+
+
+async function refreshBoard() {
+  try {
+    const d = await fetch('/api/leaderboard').then(r => r.json());
+    $('tHum').textContent = d.totals.humanWins;
+    $('tBot').textContent = d.totals.botWins;
+    lbPlayers = d.players;
+    renderPlayers();
+    $('recentBody').innerHTML = d.recent.length ? d.recent.map((g) =>
+      `<tr><td>${ago(g.ts)}</td><td class="nm">${esc(g.name)}</td>`
+      + `<td class="res-${g.result}">${g.result === 'win' ? 'beat it'
+        : g.result === 'draw' ? 'drew' : g.result === 'forfeit' ? 'forfeited' : 'lost'}</td></tr>`).join('')
+      : '<tr><td colspan="3" style="color:var(--subtle)">no games yet</td></tr>';
+    if (me) {
+      const mine = d.players.find(p => (p.userId === me.id));
+      $('meRec').textContent = mine
+        ? `${mine.w}W ${mine.l}L over ${mine.games} game${mine.games === 1 ? '' : 's'}`
+        : 'no games yet';
+    }
+    renderIdentity();
+  } catch (e) {
+    // Reported where there is somewhere to report it. Writing to an element that no
+    // longer exists would throw INSIDE the catch and hide the real failure.
+    $('meRec').textContent = `standings unavailable: ${e.message}`;
+  }
+}
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function ago(ts) {
+  const s2 = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+  if (s2 < 60) return 'just now';
+  if (s2 < 3600) return `${Math.floor(s2 / 60)}m ago`;
+  if (s2 < 86400) return `${Math.floor(s2 / 3600)}h ago`;
+  return `${Math.floor(s2 / 86400)}d ago`;
+}
+
+function renderIdentity() {
+  if (!me) { $('authTitle').textContent = 'not identified'; return; }
+  $('authTitle').textContent = 'you';
+  $('meName').textContent = me.name;
+}
+
+
+async function reportResult(result) {
+  if (recorded || !me) return;
+  recorded = true;
+  try {
+    const r = await fetch('/api/result', { method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ result, side: human, plies: state.ply,
+                             checkpoint: opponentId || ckptLabel, sims: simulations }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) throw new Error(d.error || `http_${r.status}`);
+    refreshBoard();      // the standings are on screen now, so keep them current
+  } catch (e) {
+    recorded = false;  // Allow another attempt to save the finished game.
+    $('status').textContent += ' (result not recorded)';
+    console.warn('recording the result failed:', e && e.message);
+  }
+}
+// Resigning is a real outcome, not a reset: the game is over and lost. Tracked
+// separately from state.outcome because the rules engine only produces outcomes
+// from legal actions, and there is no "resign" action in the ruleset.
+let forfeited = false, armed = false;
+// Set when the network's move could not be obtained. The game is NOT over -- it is
+// the network's turn and nothing is driving it -- so the player needs a way back in.
+// Without this a single dropped request froze the game permanently.
+let stalled = false;
+const over = () => forfeited || state.outcome.kind !== 'ongoing';
+
+function drawSpark() {
+  const el = $('spark');
+  if (trend.length < 2) { el.innerHTML = ''; return; }
+  const W = 300, H = 54, n = trend.length;
+  const x = (i) => (i / (n - 1)) * W;
+  const y = (v) => H - ((v + 1) / 2) * H;      // network confidence upward
+  const pts = trend.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  el.innerHTML =
+    `<line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 3"/>`
+    + `<path d="M0,${H} L${pts.split(' ').join(' L')} L${W},${H} Z" fill="rgba(59,130,246,.15)"/>`
+    + `<polyline points="${pts}" fill="none" stroke="#60a5fa" stroke-width="2"/>`
+    + `<circle cx="${x(n - 1).toFixed(1)}" cy="${y(trend[n - 1]).toFixed(1)}" r="3.2" fill="#60a5fa"/>`;
+}
+
+// The value is always from the mover's perspective and we only ask on the network's
+// turn, so it is the NETWORK's confidence regardless of which colour it drew.
+function showConfidence(v) {
+  const bot = (v + 1) / 2;
+  const botIsA = human === 'B';
+  $('gfill').style.width = `${(1 - bot) * 100}%`;
+  $('gfill').style.background = botIsA
+    ? 'linear-gradient(90deg,var(--b),#7cb0ff)' : 'linear-gradient(90deg,var(--a),#f87171)';
+  $('glabL').textContent = `you ${Math.round((1 - bot) * 100)}%`;
+  $('glabR').textContent = `network ${Math.round(bot * 100)}%`;
+  drawSpark();
+}
+
+function renderHistory() {
+  const h = $('hist');
+  if (!history.length) { h.innerHTML = '<div style="border:0;color:var(--subtle)">no moves yet</div>'; return; }
+  h.innerHTML = history.map((m, i) => {
+    const who = m.p === human ? 'you' : 'net';
+    const txt = m.type === 'forfeit' ? 'forfeited'
+      : m.type === 'wall' ? `wall ${m.k}` : `→ r${m.r}c${m.c}`;
+    const ev = m.ev !== undefined ? `${m.ev >= 0 ? '+' : ''}${m.ev.toFixed(2)}` : '';
+    return `<div class="${m.p}"><b>${i + 1}</b><span class="mv">${who} ${txt}</span>`
+      + `<span class="ev">${ev}</span></div>`;
+  }).reverse().join('');
+}
+
+function draw() {
+  const g = $('grid');
+  g.innerHTML = '';
+  // The rules state carries a flat list of wall keys with no placer, so ownership
+  // is reconstructed from the move history -- which is also why a wall shows
+  // neutral if its placement was never recorded.
+  const owner = new Map();
+  for (const m of history) if (m.type === 'wall') owner.set(m.k, m.p);
+  g.className = human === 'A' ? 'meA' : 'meB';
+  const p = state.position;
+  const mine = p.turn === human && state.outcome.kind === 'ongoing' && !busy && !forfeited;
+  const acts = mine ? legalActions(CONFIG, state) : [];
+  const targets = new Set(acts.filter(a => a.kind === 'pawn').map(a => `${a.to.r},${a.to.c}`));
+  const openWalls = new Set(acts.filter(a => a.kind === 'wall').map(a => a.wall));
+
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const d = document.createElement('div');
+    d.className = 'sq' + (r === 0 ? ' gA' : r === 8 ? ' gB' : '');
+    d.style.left = px(at(c)); d.style.top = px(at(r));
+    if (targets.has(`${r},${c}`)) {
+      d.classList.add('tgt');
+      d.onclick = () => play({ kind: 'pawn', to: { r, c } });
+    }
+    g.appendChild(d);
+  }
+  // Walls are bars drawn OVER the grid: a wall spans two squares plus the gap
+  // between them, which a cell-per-gutter layout cannot represent honestly.
+  const T = Math.max(5, Math.round(cssVar('--gap') * 0.8));
+  const bar = (w, cls, click) => {
+    const [kind, rs, cs2] = w.split('-');
+    const r = +rs, c = +cs2, span = 2 * cssVar('--cell') + cssVar('--gap');
+    const e = document.createElement('div');
+    e.className = cls;
+    if (kind === 'H') {
+      e.style.left = px(at(c)); e.style.width = px(span);
+      e.style.top = px(at(r) + cssVar('--cell') + (cssVar('--gap') - T) / 2); e.style.height = px(T);
+    } else {
+      e.style.top = px(at(r)); e.style.height = px(span);
+      e.style.left = px(at(c) + cssVar('--cell') + (cssVar('--gap') - T) / 2); e.style.width = px(T);
+    }
+    if (click) e.onclick = click;
+    g.appendChild(e);
+  };
+  for (const w of p.walls) {
+    const who = owner.get(w);
+    bar(w, 'wall' + (who ? ` w${who}` : ''), null);
+  }
+  for (const w of openWalls) bar(w, 'slot', () => play({ kind: 'wall', wall: w }));
+
+  for (const who of ['A', 'B']) {
+    const e = document.createElement('div');
+    e.className = `pawn ${who}`;
+    e.style.left = px(at(p.pawns[who].c) + 6);
+    e.style.top = px(at(p.pawns[who].r) + 6);
+    e.textContent = who === human ? 'YOU' : '';
+    g.appendChild(e);
+  }
+
+  // Top row of the tally is whoever is heading UP the board (goal row 0), which is
+  // always A; bottom is B. Which of them is you depends on the draw.
+  $('dTop').className = 'dot A'; $('dBot').className = 'dot B';
+  $('nTop').firstChild.textContent = human === 'A' ? 'you' : 'network';
+  $('nBot').firstChild.textContent = human === 'B' ? 'you' : 'network';
+  $('gTop').textContent = 'A · top row';
+  $('gBot').textContent = 'B · bottom row';
+  $('wTop').textContent = p.stock.A;
+  $('wBot').textContent = p.stock.B;
+  $('sTop').classList.toggle('on', p.turn === 'A');
+  $('sBot').classList.toggle('on', p.turn === 'B');
+
+  // Report once per game, from the player's point of view.
+  if (over() && !recorded && me) {
+    reportResult(forfeited ? 'forfeit'
+      : state.outcome.kind === 'draw' ? 'draw'
+      : state.outcome.winner === human ? 'win' : 'loss');
+  }
+  show('resume', stalled && !over());
+  const st = $('status');
+  if (forfeited) {
+    st.className = 'lose'; st.textContent = 'you forfeited — the network wins';
+  } else if (state.outcome.kind === 'win') {
+    const won = state.outcome.winner === human;
+    st.className = won ? 'win' : 'lose';
+    st.textContent = won ? 'you win' : 'the network wins';
+  } else if (state.outcome.kind === 'draw') {
+    st.className = 'draw'; st.textContent = `draw — ${state.outcome.reason}`;
+  } else if (busy) {
+    st.className = 'thinking'; st.textContent = 'thinking…';
+  } else {
+    st.className = ''; st.textContent = mine ? 'your move' : 'the network is to move';
+  }
+  // One button: resign while a game is live, start another once it is decided.
+  const b = $('act');
+  if (over()) {
+    b.textContent = 'new game'; b.className = 'primary'; armed = false;
+  } else {
+    b.textContent = armed ? 'Click again to confirm' : 'Forfeit';
+    b.className = armed ? 'arm' : 'danger';
+  }
+  renderHistory();
+  saveGame();
+}
+
+function record(action, by, ev) {
+  const m = action.kind === 'pawn'
+    ? { type: 'move', p: by, r: action.to.r, c: action.to.c }
+    : { type: 'wall', p: by, k: action.wall };
+  if (ev !== undefined) m.ev = ev;
+  history.push(m);
+  state = applyAction(CONFIG, state, action);
+}
+
+// A move can take seconds, so a hung socket must not wait forever, and a dropped
+// request must not end the game. Transient failures (network error, 5xx, timeout)
+// are retried with backoff; a 4xx is a real refusal -- a wrong board or a history
+// that does not replay -- and retrying it would just fail identically.
+async function requestMove(signal) {
+  const r = await fetch('/api/bestmove', {
+    method: 'POST', signal, headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      // The server replays this history to rebuild the rules state, so it carries
+      // only the fields it expects; `ev` and `forfeit` are ours and are filtered.
+      history: history.filter(m => m.type === 'move' || m.type === 'wall')
+        .map(({ type, p, r: rr, c, k }) => ({ type, p, r: rr, c, k })),
+      sims: simulations, seed: history.length + 1,
+      opponent: opponentId || undefined,
+      expect: { pawns: state.position.pawns, walls: state.position.walls,
+                stock: state.position.stock, turn: state.position.turn }
+    })
+  });
+  const d = await r.json().catch(() => ({ error: `http_${r.status}` }));
+  if (!r.ok || d.error) {
+    const err = new Error(d.detail || d.error || `http_${r.status}`);
+    err.permanent = r.status >= 400 && r.status < 500;
+    throw err;
+  }
+  return d;
+}
+
+async function askNetwork() {
+  if (busy) return;
+  $('sims').disabled = true;
+  busy = true; stalled = false; draw();
+  const ATTEMPTS = 4;
+  try {
+    for (let i = 1; i <= ATTEMPTS; i += 1) {
+      const ctl = new AbortController();
+      // Generous: 512 simulations is ~5s on CPU, and a cold server is slower still.
+      const timer = setTimeout(() => ctl.abort(), 20000 + simulations * 40);
+      try {
+        const d = await requestMove(ctl.signal);
+        clearTimeout(timer);
+        times.push(d.ms);
+        $('mMs').textContent = `${d.ms} ms`;
+        $('mAvg').textContent = `${Math.round(times.reduce((a, b) => a + b, 0) / times.length)} ms`;
+        trend.push(d.rootValue);
+        record(d.action, state.position.turn, d.rootValue);
+        showConfidence(d.rootValue);
+        return;
+      } catch (e) {
+        clearTimeout(timer);
+        if (e.permanent || i === ATTEMPTS) {
+          stalled = true;
+          $('status').className = 'lose';
+          $('status').textContent = e.permanent
+            ? `the network refused this position: ${e.message}`
+            : `lost contact with the network — press resume`;
+          return;
+        }
+        $('status').className = 'thinking';
+        $('status').textContent = `reconnecting (${i}/${ATTEMPTS - 1})…`;
+        await new Promise((z) => setTimeout(z, 400 * 2 ** (i - 1)));
+      }
+    }
+  } finally { busy = false; $('sims').disabled = false; draw(); }
+}
+
+async function play(action) {
+  if (busy || forfeited || state.position.turn !== human) return;
+  armed = false;                          // making a move cancels a pending forfeit
+  record(action, human);
+  draw();
+  if (state.outcome.kind === 'ongoing') await askNetwork();
+}
+
+async function newGame() {
+  // Sides are drawn at random, which is how "who moves first" is randomised. A
+  // moves first BY RULE -- the rules config says so and the server replays every
+  // history against it, so flipping firstPlayer would make each replay illegal on
+  // its first entry. Randomising the COLOUR you play gives the same coin flip
+  // without contradicting the engine.
+  human = Math.random() < 0.5 ? 'A' : 'B';
+  state = createInitialState(CONFIG);
+  history = []; trend = []; times = [];
+  forfeited = false; armed = false; recorded = false; stalled = false;
+  $('mMs').textContent = '—'; $('mAvg').textContent = '—';
+  showConfidence(0);
+  draw();
+  if (state.position.turn !== human) await askNetwork();
+}
+$('sims').addEventListener('input', () => {
+  simulations = Number($('sims').value);
+  $('budget').textContent = simulations;
+  saveGame();
+});
+$('act').addEventListener('click', () => {
+  if (over()) { newGame(); return; }
+  if (busy) return;                       // never resign mid-think by accident
+  if (!armed) { armed = true; draw(); return; }
+  forfeited = true; armed = false;
+  history.push({ type: 'forfeit', p: human });
+  draw();
+});
+
+$('lbMore').addEventListener('click', () => { lbExpanded = !lbExpanded; renderPlayers(); });
+$('resume').addEventListener('click', () => { if (!over()) askNetwork(); });
+document.addEventListener('visibilitychange', () => {
+  // Recover a turn that was dropped while the tab was hidden or the machine asleep.
+  if (document.visibilityState === 'visible' && stalled && !over() && !busy) askNetwork();
+});
+
+fetch('/api/me').then(r => r.json()).then(d => {
+  me = d.user;
+  refreshBoard();
+}).catch(() => refreshBoard());
+
+fetch('/api/health').then(r => r.json()).then(h => {
+  const n = h.network || {};
+  // No network means no opponent: this site has no built-in bot to stand in, so say
+  // so plainly instead of rendering "? · ?" as though a checkpoint were loaded.
+  if (!h.network) { $('ckpt').textContent = 'network unreachable'; return; }
+  // The device is optional -- this inference server does not report one -- so a
+  // missing value drops the separator rather than rendering a second '?'.
+  $('ckpt').textContent = (n.version || '?') + (n.device ? ` · ${n.device}` : '');
+  $('mCk').textContent = n.version || '—';
+  $('mDev').textContent = n.device || '—';
+  ckptLabel = n.version || '';
+}).catch(() => { $('ckpt').textContent = 'network unreachable'; });
+
+fetch('/api/opponents').then((r) => r.json()).then((d) => {
+  if (!d?.opponents?.length) return;
+  opponents = d;
+  // A stale id from a previous roster must not silently play something else.
+  if (!d.opponents.some((o) => o.id === opponentId)) opponentId = d.default;
+  const sel = $('opp');
+  sel.innerHTML = '';
+  for (const o of d.opponents) {
+    const opt = document.createElement('option');
+    opt.value = o.id;
+    opt.textContent = typeof o.elo === 'number'
+      ? `${o.label} (${o.elo >= 0 ? '+' : ''}${Math.round(o.elo)})`
+      : o.label;
+    if (o.measuredAt) opt.title = `Elo measured at ${o.measuredAt}`;
+    sel.appendChild(opt);
+  }
+  sel.value = opponentId;
+  sel.style.display = '';
+  // One control, in the chip's position. The version/device the chip carried
+  // moves to the tooltip rather than being dropped.
+  function showMeasurement() {
+    const o = opponents.opponents.find((entry) => entry.id === sel.value);
+    $('measurement').textContent = o?.measuredAt ? `Rating measured at ${o.measuredAt}.` : '';
+  }
+  showMeasurement();
+  $('ckpt').style.display = 'none';
+  sel.addEventListener('change', () => {
+    if (busy) { sel.value = opponentId; return; }
+    opponentId = sel.value;
+    showMeasurement();
+    localStorage.setItem(OPP_KEY, opponentId);
+    // A game is bound to the opponent it started against -- the server enforces
+    // that, and a result recorded against a checkpoint that only played half the
+    // game would be a lie. So switching starts a fresh game.
+    newGame();
+  });
+}).catch(() => { /* no roster: the control stays hidden */ });
+
+refreshBoard();
+if (restoreGame()) {
+  showConfidence(trend.length ? trend[trend.length - 1] : 0);
+  draw();
+  // A turn that was in flight when the page went away is re-driven here.
+  if (!over() && state.position.turn !== human) askNetwork();
+} else {
+  newGame();
+}
+</script>
+</body>
+</html>

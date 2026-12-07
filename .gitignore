@@ -1,0 +1,16 @@
+node_modules/
+.DS_Store
+rust/target/
+weights/
+play/data/
+*.pt
+*.onnx
+*.safetensors
+weights.bin
+weights.manifest.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv*/
+venv/
+/work/distill/
