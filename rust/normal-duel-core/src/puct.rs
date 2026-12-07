@@ -3720,14 +3720,14 @@ mod tests {
         search.nodes[0].visits = 100;
         search.nodes[0].value_sum = 12.0;
         search.nodes[0].visited_prior = 0.3;
-        for index in 0..count {
+        for (index, edge) in search.edges.iter_mut().enumerate().take(count) {
             let (visits, q) = match index % 23 {
                 0 => (9_u32, 0.42),
                 7 => (5, -0.11),
                 _ => (0, 0.0),
             };
-            search.edges[index].visits = visits;
-            search.edges[index].value_sum = f64::from(visits) * q;
+            edge.visits = visits;
+            edge.value_sum = f64::from(visits) * q;
         }
 
         let node = search.nodes[0];
