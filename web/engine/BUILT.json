@@ -1,0 +1,13 @@
+{
+  "what": "The search engine as WebAssembly, built from rust/normal-duel-wasm in this repository by web/build-engine.mjs. Do not edit by hand.",
+  "builtFromCommit": "57605e6d1a9a4a429d95704aa14bd1a764886ffe",
+  "builtWith": {
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "wasmBindgen": "wasm-bindgen 0.2.126"
+  },
+  "rebuild": "From web/: npm run engine (needs Rust with the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.126, as the repository README describes). Rebuild whenever rust/ changes. The build of the page (build.mjs) refuses engine files whose sha256 is not the one written here.",
+  "files": {
+    "normal-duel-wasm.mjs": "cdf2e43f12e1fbfe6344c58ee6818dce3433e2a0f60d6f8688d1c903c635fd4f",
+    "normal-duel-wasm_bg.wasm": "0ab0bbe4f583b26d62bb2c5480d13c0e24c418324f5d3e1d2e11581ae8ad74b0"
+  }
+}

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Play Quoridor Zero</title>
+<meta name="description" content="Play Quoridor against a network trained by self-play. The network and its search run in your browser, on your own device." />
+<meta name="theme-color" content="#03050b" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Play Quoridor Zero" />
+<meta property="og:description" content="Play Quoridor against a network trained by self-play. The network and its search run in your browser, on your own device." />
+<meta name="twitter:card" content="summary" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<!--build:head-->
+<link rel="stylesheet" href="play.css" />
+</head>
+<body>
+<!--build:back-->
+<main>
+  <h1>Quoridor Zero</h1>
+  <div class="layout">
+    <section class="boardcol" aria-label="The game">
+      <div class="tally" id="tallyTop"><span class="who"><i class="dot"></i><b></b></span><span class="stock" aria-label="walls left"></span></div>
+      <div id="frame"><div id="board" role="application" aria-label="Quoridor board"></div></div>
+      <div class="tally" id="tallyBottom"><span class="who"><i class="dot"></i><b></b></span><span class="stock" aria-label="walls left"></span></div>
+      <p id="status" role="status" aria-live="polite">Setting up the board&hellip;</p>
+      <div class="actions">
+        <div class="seg" role="group" aria-label="What a tap on the board does">
+          <button type="button" id="modeMove" aria-pressed="true">Move</button>
+          <button type="button" id="modeWall" aria-pressed="false">Wall</button>
+        </div>
+        <button type="button" id="place" class="primary" hidden>Place wall</button>
+        <span class="grow"></span>
+        <button type="button" id="undo">Undo</button>
+        <button type="button" id="fresh">New game</button>
+      </div>
+      <p class="hint" id="hint"></p>
+      <!-- Kept for what may follow a finished game (a line about its result). Empty and hidden: nothing uses it yet. -->
+      <p class="hint" id="after" hidden></p>
+    </section>
+    <aside class="side">
+      <section class="card" id="netCard">
+        <h2>The network</h2>
+        <p id="netLine" role="status" aria-live="polite">Waiting to load&hellip;</p>
+        <div id="netBar" class="meter" hidden><i></i></div>
+        <button type="button" id="retry" hidden>Try again</button>
+      </section>
+      <!-- Kept for a list of results, should there be one. Empty and hidden: nothing uses it yet. -->
+      <section class="card" id="standings" hidden></section>
+      <section class="card">
+        <h2>Strength</h2>
+        <div class="kv"><label for="sims">Simulations a move</label><output id="simsOut" for="sims">64</output></div>
+        <input id="sims" type="range" min="0" max="8" step="1" value="3" />
+        <p class="small" id="simsNote">More simulations play stronger and slower.</p>
+        <p class="small">What fewer cost: playing itself at 128 simulations a move, the network won about one game in four at 32 and about one in three at 64. At 256 it won half: no gain showed (60 games each).</p>
+      </section>
+      <section class="card">
+        <h2>You play</h2>
+        <div class="seg wide" role="group" aria-label="Your side in the next game">
+          <button type="button" data-side="A" aria-pressed="true">First</button>
+          <button type="button" data-side="B" aria-pressed="false">Second</button>
+          <button type="button" data-side="R" aria-pressed="false">Either</button>
+        </div>
+        <p class="small">Takes effect with the next new game.</p>
+      </section>
+      <section class="card">
+        <h2>How the network sees it</h2>
+        <div class="gauge" id="gauge" aria-hidden="true"><i></i></div>
+        <p class="small" id="gaugeNote">Its own estimate of the game appears here after it moves.</p>
+      </section>
+      <section class="card rules">
+        <h2>Rules</h2>
+        <ul>
+          <li>Reach the far edge of the board before your opponent reaches yours.</li>
+          <li>On your turn, either step your pawn one square (not diagonally) or place one of your 10 walls.</li>
+          <li>A wall is two squares long and sits in the gaps between squares. Walls cannot cross or overlap, and no wall may cut either pawn off from its goal.</li>
+          <li>If the pawns are side by side, you may jump over your opponent, or step off their square to either side.</li>
+          <li>The same position three times, or 200 moves, is a draw.</li>
+        </ul>
+        <p class="small"><a href="https://github.com/sfitzgerald-x1/quoridor-zero/blob/main/docs/normal-duel-v1-rules.md" target="_blank" rel="noopener">The full rules</a></p>
+      </section>
+    </aside>
+  </div>
+</main>
+<footer>
+  <a href="https://github.com/sfitzgerald-x1/quoridor-zero" target="_blank" rel="noopener">Code on GitHub</a>
+  <a href="https://huggingface.co/scottfitz/quoridor-zero-v1" target="_blank" rel="noopener">The network on Hugging Face</a>
+  <a href="THIRD-PARTY.txt">Licences</a>
+</footer>
+<script type="module" src="play.js"></script>
+<!--build:body-end-->
+</body>
+</html>

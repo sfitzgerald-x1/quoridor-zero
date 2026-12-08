@@ -1,0 +1,167 @@
+Quoridor Zero, the play page: what it is made of and under what terms.
+
+1. The page, the rules engine and the search
+   https://github.com/sfitzgerald-x1/quoridor-zero
+
+   Required Notice: Copyright 2026 sfitzgerald-x1 (https://github.com/sfitzgerald-x1)
+
+   PolyForm Noncommercial License 1.0.0. The terms:
+   https://polyformproject.org/licenses/noncommercial/1.0.0
+   and, with the notice above, LICENSE.md in that repository:
+   https://github.com/sfitzgerald-x1/quoridor-zero/blob/main/LICENSE.md
+
+2. The network, quoridor-zero-v1 (the file in model/ named weights: the published weights as half floats)
+   https://huggingface.co/scottfitz/quoridor-zero-v1
+   Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0).
+   https://creativecommons.org/licenses/by-nc/4.0/
+
+3. ONNX Runtime Web (the files in ort/), unchanged from the npm package onnxruntime-web,
+   except that one file over 25 MiB is cut into two parts which the page joins.
+   https://github.com/microsoft/onnxruntime
+   Its own notices for the third-party software it contains are beside this file:
+   notices/ONNXRUNTIME-ThirdPartyNotices.txt
+
+   MIT License
+
+   Copyright (c) Microsoft Corporation
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+4. Rust libraries compiled into the search (engine/normal-duel-wasm_bg.wasm)
+   Each is offered under the licences named beside it; where there is a choice, the MIT
+   licence is the one taken here. Its text follows the list once, as each of them carries it.
+
+   cfg-if 1.0.4   (MIT OR Apache-2.0)
+      https://github.com/rust-lang/cfg-if
+      Copyright (c) 2014 Alex Crichton
+   itoa 1.0.18   (MIT OR Apache-2.0)
+      https://github.com/dtolnay/itoa
+      Its licence file carries no copyright line.
+   memchr 2.8.3   (Unlicense OR MIT)
+      https://github.com/BurntSushi/memchr
+      Copyright (c) 2015 Andrew Gallant
+   once_cell 1.21.4   (MIT OR Apache-2.0)
+      https://github.com/matklad/once_cell
+      Its licence file carries no copyright line.
+   serde 1.0.229   (MIT OR Apache-2.0)
+      https://github.com/serde-rs/serde
+      Its licence file carries no copyright line.
+   serde_core 1.0.229   (MIT OR Apache-2.0)
+      https://github.com/serde-rs/serde
+      Its licence file carries no copyright line.
+   serde_json 1.0.151   (MIT OR Apache-2.0)
+      https://github.com/serde-rs/json
+      Its licence file carries no copyright line.
+   thiserror 1.0.69   (MIT OR Apache-2.0)
+      https://github.com/dtolnay/thiserror
+      Its licence file carries no copyright line.
+   unicode-ident 1.0.24   ((MIT OR Apache-2.0) AND Unicode-3.0)
+      https://github.com/dtolnay/unicode-ident
+      Its licence file carries no copyright line.
+   wasm-bindgen 0.2.126   (MIT OR Apache-2.0)
+      https://github.com/wasm-bindgen/wasm-bindgen
+      Copyright (c) 2014 Alex Crichton
+   wasm-bindgen-shared 0.2.126   (MIT OR Apache-2.0)
+      https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared
+      Copyright (c) 2014 Alex Crichton
+   zmij 1.0.23   (MIT)
+      https://github.com/dtolnay/zmij
+      Its licence file carries no copyright line.
+
+   The Rust standard library (core, alloc, std), with the libraries built into it
+   (among them dlmalloc and hashbrown)   (MIT OR Apache-2.0)
+      https://github.com/rust-lang/rust
+      Copyright (c) The Rust Project Developers (see https://thanks.rust-lang.org)
+      dlmalloc: Copyright (c) 2014 Alex Crichton
+      hashbrown: Copyright (c) 2016 Amanieu d'Antras
+
+   The MIT licence, as these libraries give it:
+
+      Permission is hereby granted, free of charge, to any
+      person obtaining a copy of this software and associated
+      documentation files (the "Software"), to deal in the
+      Software without restriction, including without
+      limitation the rights to use, copy, modify, merge,
+      publish, distribute, sublicense, and/or sell copies of
+      the Software, and to permit persons to whom the Software
+      is furnished to do so, subject to the following
+      conditions:
+
+      The above copyright notice and this permission notice
+      shall be included in all copies or substantial portions
+      of the Software.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+      ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+      TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+      PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+      SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+      CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+      OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+      IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+      DEALINGS IN THE SOFTWARE.
+
+   unicode-ident also carries tables made from Unicode data, under the Unicode License v3:
+
+      UNICODE LICENSE V3
+
+      COPYRIGHT AND PERMISSION NOTICE
+
+      Copyright © 1991-2023 Unicode, Inc.
+
+      NOTICE TO USER: Carefully read the following legal agreement. BY
+      DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+      SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+      TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+      DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+      Permission is hereby granted, free of charge, to any person obtaining a
+      copy of data files and any associated documentation (the "Data Files") or
+      software and any associated documentation (the "Software") to deal in the
+      Data Files or Software without restriction, including without limitation
+      the rights to use, copy, modify, merge, publish, distribute, and/or sell
+      copies of the Data Files or Software, and to permit persons to whom the
+      Data Files or Software are furnished to do so, provided that either (a)
+      this copyright and permission notice appear with all copies of the Data
+      Files or Software, or (b) this copyright and permission notice appear in
+      associated Documentation.
+
+      THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+      KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+      MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+      THIRD PARTY RIGHTS.
+
+      IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+      BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+      OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+      WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+      ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+      FILES OR SOFTWARE.
+
+      Except as contained in this notice, the name of a copyright holder shall
+      not be used in advertising or otherwise to promote the sale, use or other
+      dealings in these Data Files or Software without prior written
+      authorization of the copyright holder.
+
+   Used to build that file, and not contained in it: bumpalo 3.20.3, proc-macro2 1.0.107, quote 1.0.47, serde_derive 1.0.229, syn 3.0.3 and 2.0.119, thiserror-impl 1.0.69, wasm-bindgen-macro 0.2.126, wasm-bindgen-macro-support 0.2.126.
+
+5. The page's icon (favicon.svg): its land is drawn from
+   NOAA National Centers for Environmental Information, ETOPO 2022 Global Relief Model,
+   doi:10.25921/fd45-gt74. CC0.
+   https://www.ncei.noaa.gov/products/etopo-global-relief-model

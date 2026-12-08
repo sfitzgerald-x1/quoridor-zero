@@ -1,0 +1,15 @@
+# For hosts that read a _headers file. Every path below is under the page's base path: {base}
+# Threads for the network need the page to be cross-origin isolated.
+{base}*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# The large files. Each is written under a name that carries a checksum of its contents (the build does
+# this), so a browser may keep one for a week: a new build asks for a new name, never for an old file.
+# Everything else (the page, its scripts, the manifest) keeps the host's default and is checked on every visit.
+{base}model/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+{base}ort/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
