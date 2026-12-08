@@ -36,6 +36,21 @@ The simulations slider is the strength dial: more simulations play stronger and 
 On an Apple M-series GPU, 128 simulations take about a second a move. See
 [`play/README.md`](play/README.md).
 
+### In the browser
+
+[`web/`](web) is the same game with the network running in the browser (ONNX Runtime Web: WebAssembly,
+and WebGPU where it is faster), so it needs no Python and no server of its own: the build is a folder of
+plain files for any static host. To build and run it locally:
+
+```bash
+cd web
+npm ci
+npm run build     # fetches the published weights from Hugging Face, sha256-checked
+npm run serve     # http://127.0.0.1:8787/
+```
+
+See [`web/README.md`](web/README.md).
+
 ## The game
 
 `normal-duel-v1`, specified in [`docs/normal-duel-v1-rules.md`](docs/normal-duel-v1-rules.md):
@@ -55,6 +70,7 @@ off from its goal row. First pawn to the far edge wins; threefold repetition and
 | [`tests/`](tests) | engine contract, perft and trajectory corpora, search, encoding and runtime parity tests |
 | [`training/`](training) | network, trainer, weight export, self-play and evaluation drivers, Bradley–Terry pool rating |
 | [`play/`](play) | local play server, page and inference server |
+| [`web/`](web) | the play page that runs the network in the browser |
 | [`docs/`](docs) | rules, engine plan, strength-evaluation method |
 | [`docs/research/`](docs/research) | the research record: plans, results, retractions and lessons, in order |
 
