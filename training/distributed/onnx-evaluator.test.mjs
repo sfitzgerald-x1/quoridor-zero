@@ -8,7 +8,8 @@
  * not to be loosened -- a miss here means the graphs disagree, which is a bug
  * in the export or the bridge, not in the threshold.
  *
- * Paths are env-overridable so the same file runs locally and on the shared volume:
+ * Paths are env-overridable. Relative values resolve against the invoking
+ * process's cwd, so the close() child (cwd training/) opens the same files:
  *   QZ_ONNX_MODEL   model.onnx (default weights/onnx-test/model.onnx)
  *   QZ_WEIGHTS_DIR  dir holding weights.bin + weights.manifest.json
  *   QZ_ORT_PATH     node_modules holding onnxruntime-node
@@ -29,8 +30,8 @@ import { createOnnxEvaluator } from './onnx-evaluator.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TRAINING = resolve(HERE, '..');
 const RL = repoRoot;
-const MODEL_PATH = process.env.QZ_ONNX_MODEL ?? join(repoRoot, 'weights/onnx-test/model.onnx');
-const WEIGHTS_DIR = process.env.QZ_WEIGHTS_DIR ?? join(repoRoot, 'weights/onnx-test');
+const MODEL_PATH = resolve(process.env.QZ_ONNX_MODEL ?? join(repoRoot, 'weights/onnx-test/model.onnx'));
+const WEIGHTS_DIR = resolve(process.env.QZ_WEIGHTS_DIR ?? join(repoRoot, 'weights/onnx-test'));
 
 const { createInitialState, applyAction, decodeAction, legalActionCodes } =
   await import('../../js/normal-duel-engine.mjs');

@@ -26,28 +26,35 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, 'distill-compare.mjs');
 const dir = mkdtempSync(path.join(tmpdir(), 'qz-anchor-'));
 const FAILURES = [];
+let runs = 0;
 
-const HEALTHY = { base: 'P', scorePct: 51.2, elo: 8, games: 200, decided: 180, ts: '2026-01-01' };
+const HEALTHY = {
+  base: 'P', baseSha256: 'a'.repeat(64), subjectSha256: '1'.repeat(64),
+  scorePct: 51.2, elo: 8, games: 200, decided: 180, ts: '2026-01-01'
+};
+const HEALTHY_S2 = { ...HEALTHY, subjectSha256: '2'.repeat(64) };
 /** A ledger with 'P' already declared as a parent, which is the normal steady state. */
 const declared = (entries = {}) => ({ __parents__: { P: { ts: '2026-01-01' } }, ...entries });
 
 function run({ ledger, raw, args = [], env = {} }) {
-  const file = path.join(dir, `ledger-${Math.random().toString(36).slice(2)}.json`);
-  writeFileSync(file, raw !== undefined ? raw : JSON.stringify(ledger ?? {}, null, 2));
+  const file = path.join(dir, `ledger-${++runs}.json`);
+  const initial = raw ?? JSON.stringify(ledger ?? {}, null, 2);
+  writeFileSync(file, initial);
   const r = spawnSync(process.execPath, [
     SCRIPT, '--a', 's1', '--b', 's2', '--base', 'P', '--infer', 'http://127.0.0.1:0', '--ledger', file, ...args,
   ], {
     encoding: 'utf8',
     env: { ...process.env, ...env },
   });
-  return { code: r.status, out: `${r.stdout || ''}${r.stderr || ''}`, file };
+  return { code: r.status, stderr: r.stderr, out: `${r.stdout || ''}${r.stderr || ''}`, file, initial };
 }
 
-function refuses(label, opts) {
-  const { code, out } = run(opts);
-  if (code === 2 || code === 3) return;
-  FAILURES.push(`${label}: exit ${code}, want a refusal (2 or 3)`
-    + `${code === 1 ? ' -- THE GATE PASSED IT' : ''}\n      ${out.trim().split('\n').pop() || ''}`);
+function refuses(label, opts, expectedCode = 3, reason = /REFUSED:/) {
+  const { code, stderr, file, initial } = run(opts);
+  if (code !== expectedCode || !stderr.includes('REFUSED:') || !reason.test(stderr)) {
+    FAILURES.push(`${label}: exit ${code}, want ${expectedCode} with ${reason}\n      ${stderr.trim()}`);
+  }
+  if (!readFileSync(file).equals(Buffer.from(initial))) FAILURES.push(`${label}: refusal changed the ledger`);
 }
 
 /** A passed ledger gate reaches the identity probe. */
@@ -64,7 +71,7 @@ function passesGate(label, opts) {
 refuses('empty ledger: student-vs-student with no anchor', { ledger: declared() });
 
 passesGate('both arms properly anchored against a declared base', {
-  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: { ...HEALTHY, scorePct: 48.9, elo: -8 } } }),
+  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: { ...HEALTHY_S2, scorePct: 48.9, elo: -8 } } }),
 });
 
 passesGate('legitimate anchor run (one arm IS the base)', {
@@ -78,7 +85,7 @@ refuses('--a and --b are the same checkpoint', {
 // --- parenthood is declared, not inferred -------------------------------------
 
 refuses('base has not been declared as a parent', {
-  ledger: { s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY } },
+  ledger: { s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY_S2 } },
 });
 
 refuses('--base names a sibling on an EMPTY ledger (the residual hole)', {
@@ -94,7 +101,7 @@ passesGate('declared parent that is itself a recorded student (lineage)', {
     __parents__: { 'g2-030': { ts: '2026-01-01' } },
     'g2-030': { vsBase: { ...HEALTHY, base: 'g2-020' } },
     s1: { vsBase: { ...HEALTHY, base: 'g2-030', elo: 21 } },
-    s2: { vsBase: { ...HEALTHY, base: 'g2-030', elo: 10 } },
+    s2: { vsBase: { ...HEALTHY_S2, base: 'g2-030', elo: 10 } },
   },
   args: ['--base', 'g2-030'],
 });
@@ -106,7 +113,7 @@ passesGate('declared parent that is itself a recorded student (lineage)', {
 // student record into the declarations map.
 refuses('an id colliding with the reserved ledger key', {
   ledger: declared(), args: ['--a', '__parents__', '--b', 'P'],
-});
+}, 2);
 
 // --- prototype chain is not a declaration -------------------------------------
 //
@@ -177,31 +184,55 @@ refuses('a declared value of null is not a declaration', {
 
 // --- the anchor must be against THIS base, and be a real record ----------------
 
+refuses('legacy anchor without file hashes', {
+  ledger: declared({
+    s1: { vsBase: { ...HEALTHY, subjectSha256: undefined, baseSha256: undefined } },
+    s2: { vsBase: HEALTHY_S2 },
+  }),
+}, 3, /Remeasure[\s\S]*--a s1 --b P --base P/);
+
+for (const field of ['subjectSha256', 'baseSha256', 'subjectModelSha256', 'baseModelSha256']) {
+  refuses(`malformed ${field}`, {
+    ledger: declared({ s1: { vsBase: { ...HEALTHY, [field]: 'g'.repeat(64) } }, s2: { vsBase: HEALTHY_S2 } }),
+  }, 3, new RegExp(`invalid ${field}`));
+}
+
+for (const field of ['baseSha256', 'baseModelSha256']) {
+  const left = 'e'.repeat(64);
+  const right = 'f'.repeat(64);
+  refuses(`anchors disagree on the parent's ${field}`, {
+    ledger: declared({
+      s1: { vsBase: { ...HEALTHY, [field]: left } },
+      s2: { vsBase: { ...HEALTHY_S2, [field]: right } },
+    }),
+  }, 3, new RegExp(`REFUSED: .*${field}.*${left} vs ${right}`));
+}
+
 refuses('anchors recorded against a DIFFERENT parent', {
   ledger: declared({
     s1: { vsBase: { ...HEALTHY, base: 'OLD-PARENT' } },
-    s2: { vsBase: { ...HEALTHY, base: 'OLD-PARENT' } },
+    s2: { vsBase: { ...HEALTHY_S2, base: 'OLD-PARENT' } },
   }),
 });
 
 refuses('vsBase is `true`', { ledger: declared({ s1: { vsBase: true }, s2: { vsBase: true } }) });
 refuses('vsBase is `{}`', { ledger: declared({ s1: { vsBase: {} }, s2: { vsBase: {} } }) });
-refuses('vsBase is an array', { ledger: declared({ s1: { vsBase: [] }, s2: { vsBase: HEALTHY } }) });
+refuses('vsBase is an array', { ledger: declared({ s1: { vsBase: [] }, s2: { vsBase: HEALTHY_S2 } }) });
 // `null` specifically, because it is the one shape that makes the object check
 // load-bearing rather than redundant: `true` and `[]` are both caught downstream by the
 // base mismatch, but `null.base` throws, and a crash is not a refusal.
-refuses('vsBase is null', { ledger: declared({ s1: { vsBase: null }, s2: { vsBase: HEALTHY } }) });
+refuses('vsBase is null', { ledger: declared({ s1: { vsBase: null }, s2: { vsBase: HEALTHY_S2 } }) });
 refuses('vsBase has no game count', {
-  ledger: declared({ s1: { vsBase: { ...HEALTHY, games: undefined } }, s2: { vsBase: HEALTHY } }),
+  ledger: declared({ s1: { vsBase: { ...HEALTHY, games: undefined } }, s2: { vsBase: HEALTHY_S2 } }),
 });
 refuses('vsBase has a string game count', {
-  ledger: declared({ s1: { vsBase: { ...HEALTHY, games: '200' } }, s2: { vsBase: HEALTHY } }),
+  ledger: declared({ s1: { vsBase: { ...HEALTHY, games: '200' } }, s2: { vsBase: HEALTHY_S2 } }),
 });
 refuses('vsBase has no score', {
-  ledger: declared({ s1: { vsBase: { ...HEALTHY, scorePct: undefined } }, s2: { vsBase: HEALTHY } }),
+  ledger: declared({ s1: { vsBase: { ...HEALTHY, scorePct: undefined } }, s2: { vsBase: HEALTHY_S2 } }),
 });
 refuses('vsBase has a string Elo', {
-  ledger: declared({ s1: { vsBase: { ...HEALTHY, elo: '8' } }, s2: { vsBase: HEALTHY } }),
+  ledger: declared({ s1: { vsBase: { ...HEALTHY, elo: '8' } }, s2: { vsBase: HEALTHY_S2 } }),
 });
 
 // --- an anchor showing collapse is not permission ------------------------------
@@ -213,21 +244,21 @@ refuses('vsBase has a string Elo', {
 refuses('one arm is 530 Elo below its parent', {
   ledger: declared({
     s1: { vsBase: { ...HEALTHY, scorePct: 4.5, elo: -530 } },
-    s2: { vsBase: HEALTHY },
+    s2: { vsBase: HEALTHY_S2 },
   }),
 });
 
 refuses('one arm was annihilated 0-0-200 (saturated, elo null)', {
   ledger: declared({
     s1: { vsBase: { ...HEALTHY, scorePct: 0, elo: null } },
-    s2: { vsBase: HEALTHY },
+    s2: { vsBase: HEALTHY_S2 },
   }),
 });
 
 refuses('one arm is beyond the breakage threshold in the FAVOURABLE direction', {
   ledger: declared({
     s1: { vsBase: { ...HEALTHY, scorePct: 96.0, elo: 552 } },
-    s2: { vsBase: HEALTHY },
+    s2: { vsBase: HEALTHY_S2 },
   }),
 });
 
@@ -236,35 +267,35 @@ refuses('one arm is beyond the breakage threshold in the FAVOURABLE direction', 
 passesGate('an arm 120 Elo below its parent is weak, not broken', {
   ledger: declared({
     s1: { vsBase: { ...HEALTHY, scorePct: 33.4, elo: -120 } },
-    s2: { vsBase: HEALTHY },
+    s2: { vsBase: HEALTHY_S2 },
   }),
 });
 
 // --- the threshold itself must be a number ------------------------------------
 
 refuses('QZ_BREAKAGE_ELO is a plausible typo ("2x145" -> NaN)', {
-  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY } }),
+  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY_S2 } }),
   env: { QZ_BREAKAGE_ELO: '2x145' },
-});
+}, 2);
 
 refuses('QZ_POOL_SPREAD_HEALTHY is negative', {
-  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY } }),
+  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY_S2 } }),
   env: { QZ_POOL_SPREAD_HEALTHY: '-1' },
-});
+}, 2);
 
 // Empty is UNSET, not zero. `export QZ_BREAKAGE_ELO=` and an unset variable expand
 // identically in shell, and the pre-fix `Number('' ?? d)` read that as 0 -- a threshold
 // of zero fires SUSPECTED BREAKAGE on every run including a dead-even 50%, which is as
 // useless as never firing. Falling back to the default is the safe reading.
 passesGate('QZ_BREAKAGE_ELO is empty -> falls back to the default, not 0', {
-  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY } }),
+  ledger: declared({ s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY_S2 } }),
   env: { QZ_BREAKAGE_ELO: '' },
 });
 
 // --- a malformed ledger refuses rather than crashing ---------------------------
 
-refuses('ledger file is literal null', { raw: 'null' });
-refuses('ledger file is not JSON', { raw: '{ not json' });
+refuses('ledger file is literal null', { raw: 'null' }, 2);
+refuses('ledger file is not JSON', { raw: '{ not json' }, 2);
 refuses('ledger entry is null', { raw: JSON.stringify({ __parents__: { P: {} }, s1: null, s2: null }) });
 
 // --- --declare-parent actually records ----------------------------------------
@@ -287,7 +318,7 @@ refuses('ledger entry is null', { raw: JSON.stringify({ __parents__: { P: {} }, 
   const re = run({
     raw: JSON.stringify({
       __parents__: { P: { ts: '2026-01-01' } },
-      s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY },
+      s1: { vsBase: HEALTHY }, s2: { vsBase: HEALTHY_S2 },
     }),
   });
   if (re.code !== 1) FAILURES.push(`after declaring, a normal screen exited ${re.code}, want the gate to pass`);
@@ -301,6 +332,6 @@ if (FAILURES.length) {
   for (const f of FAILURES) console.error(`  ${f}`);
   process.exit(1);
 }
-console.log('all distill-compare guard checks passed: an undeclared base, an unanchored,'
+console.log(`all ${runs} distill-compare guard runs passed: an undeclared base, an unanchored,`
   + ' stale-anchored, self-anchored or collapsed-arm screen is refused, lineage still'
   + ' works, and the tripwire threshold cannot be turned into NaN');

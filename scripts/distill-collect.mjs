@@ -28,15 +28,15 @@
  *   node scripts/distill-collect.mjs --games 8 --slots 32 --out work/distill/smoke
  */
 
-import { closeSync, existsSync, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import { applyAction, createInitialState, decodeAction } from '../js/normal-duel-engine.mjs';
 import {
-  CONFIG, FEATURE_LEN, POLICY_LEN, SIDECAR_FLOATS, createInferClient, crossCheckRoot,
+  CONFIG, FEATURE_LEN, POLICY_LEN, SIDECAR_FLOATS, crossCheckRoot,
   entropyOf, floatsHash, fmtDuration, historyEntry, loadWasm, parseArgs,
-  rng32, runLockStep, sampleFromTarget, visitTarget
+  rng32, runLockStep, sampleFromTarget, verifyCheckpoint, visitTarget
 } from './distill-lib.mjs';
 
 const args = parseArgs(process.argv.slice(2), {
@@ -57,6 +57,10 @@ const args = parseArgs(process.argv.slice(2), {
   out: path.resolve('work/distill/smoke')
 });
 
+// Keep the previous corpus intact if the teacher or engine cannot be loaded.
+const { sha256: checkpointSha256, modelSha256: checkpointModelSha256, infer, stats: inferStats } =
+  await verifyCheckpoint({ url: args.infer, checkpoint: args.checkpoint, maxSockets: 2 });
+const { wasm, memory, build } = await loadWasm();
 mkdirSync(args.out, { recursive: true });
 const paths = {
   games: path.join(args.out, 'games.jsonl'),
@@ -66,11 +70,8 @@ const paths = {
 };
 for (const p of [paths.games, paths.plies, paths.features]) writeFileSync(p, '');
 
-const { wasm, memory, build } = await loadWasm();
-const { infer, stats: inferStats } = createInferClient({
-  url: args.infer, checkpoint: args.checkpoint, maxSockets: 2
-});
-console.log(`[collect] wasm ${build}  net ${args.checkpoint} at ${args.infer}`);
+console.log(`[collect] wasm ${build}  net ${args.checkpoint} at ${args.infer}`
+  + ` sha256=${checkpointSha256} modelSha256=${checkpointModelSha256}`);
 console.log(`[collect] ${args.games} games at sims=${args.sims} considered=${args.considered} `
   + `slots=${args.slots} T=${args.temperature} tmoves=${args.tmoves}`);
 
@@ -274,6 +275,7 @@ closeSync(fdGames); closeSync(fdPlies); closeSync(fdFeatures);
 
 const meta = {
   step: 'collect',
+  checkpoint: args.checkpoint, checkpointSha256, checkpointModelSha256,
   wasmBuild: build,
   config: { ...args },
   counts: {

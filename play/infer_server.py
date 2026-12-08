@@ -2,9 +2,10 @@
 """Serve a local PyTorch checkpoint on MPS, CUDA or CPU.
 
 POST /infer accepts one or more little-endian float32 feature rows (810 each).
-Each output row contains 209 policy logits followed by one value. The
-X-Checkpoint-SHA256 response header identifies the loaded checkpoint bytes.
-GET /healthz reports the checkpoint, device, timing and fold diagnostics.
+Each output row contains 209 policy logits followed by one value. Every response
+identifies the checkpoint file in X-Checkpoint-SHA256 and its unfolded inference
+tensors in X-Model-SHA256. GET /healthz reports the same digests as sha256 and
+modelSha256 alongside the checkpoint version, device, timing and fold diagnostics.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from torch.nn.utils.fusion import fuse_conv_bn_eval
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "training"))
-from model import QuoridorZeroNet  # noqa: E402
+from model import QuoridorZeroNet, state_dict_sha256  # noqa: E402
 
 def jsonable(x: float):
     """Finite float, or None. JSON has no infinity or NaN literal."""
@@ -91,6 +92,7 @@ class Engine:
             payload = torch.load(handle, map_location="cpu", weights_only=True)
         state = payload.get("model", payload) if isinstance(payload, dict) else payload
         self.net.load_state_dict(state)
+        self.model_sha256 = state_dict_sha256(self.net.state_dict())
 
         # Prove the fold is a no-op on outputs before adopting it. A deviation beyond
         # float noise means the fold is wrong for this architecture, and the correct
@@ -270,11 +272,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):      # quiet: one line per simulation is noise
         pass
 
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        self.send_header("X-Checkpoint-SHA256", self.engine.sha256)
+        self.send_header("X-Model-SHA256", self.engine.model_sha256)
+
     def _send(self, code, body, ctype):
         # Headers and body in ONE write: send_header buffers, end_headers flushes,
         # and the body would otherwise be a second packet.
         self.send_response(code)
-        self.send_header("X-Checkpoint-SHA256", self.engine.sha256)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self._headers_buffer.append(b"\r\n")
@@ -291,6 +297,7 @@ class Handler(BaseHTTPRequestHandler):
             # bound -- the startup line showed max(policy_relative, value_absolute),
             # a max over two different units, and nothing exposed the split.
             body = json.dumps({"ok": True, "version": e.version, "sha256": e.sha256,
+                               "modelSha256": e.model_sha256,
                                "device": str(e.device), "calls": e.calls,
                                "positions": e.positions,
                                "msPerCall": round(avg, 2),

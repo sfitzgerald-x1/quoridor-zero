@@ -45,6 +45,8 @@ nothing position-specific left to memorise.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 
 import torch
@@ -647,6 +649,26 @@ def aux_losses(
     ).mean(dim=-1)
     wall_loss = masked_mean(wall_per_sample)
     return {"margin": margin_loss, "wall_map": wall_loss, "plies": plies_loss}
+
+
+def state_dict_sha256(state_dict: dict[str, torch.Tensor]) -> str:
+    """Digest the inference tensors in sorted key order, omitting num_batches_tracked
+    suffixes because eval-mode batch normalization never reads those counters.
+
+    Each tensor starts with one ASCII line of compact JSON [key, dtype, shape]
+    (dtype as its torch string, shape as a list), followed by its raw contiguous
+    CPU bytes in row-major order. The header fixes the length of the byte payload.
+    """
+    digest = hashlib.sha256()
+    for key in sorted(state_dict):
+        if key.endswith("num_batches_tracked"):
+            continue
+        tensor = state_dict[key].detach().to("cpu").contiguous()
+        header = json.dumps([key, str(tensor.dtype), list(tensor.shape)], separators=(",", ":"))
+        digest.update((header + "\n").encode("ascii"))
+        # Flatten first so the byte view also works for zero-dimensional tensors.
+        digest.update(tensor.reshape(-1).view(torch.uint8).numpy())
+    return digest.hexdigest()
 
 
 def architecture_from_state(state: dict) -> dict:

@@ -11,8 +11,8 @@
  * --infer-a and --infer-b to the two endpoints, and use their checkpoint
  * directory names as --a and --b. A routing server can use one --infer URL
  * if it selects the requested checkpoint for both /healthz and /infer.
- * /healthz must identify the loaded version and SHA-256. Every /infer
- * response must return that digest in X-Checkpoint-SHA256.
+ * /healthz must identify the loaded version, file and inference tensors. Every
+ * /infer response must repeat the digests in X-Checkpoint-SHA256 and X-Model-SHA256.
  *
  * The split costs nothing real: at N slots each step issues two requests of about
  * N/2 leaves instead of one of N. At 64 slots that is ~32 per request, still far
@@ -33,7 +33,7 @@ import { performance } from 'node:perf_hooks';
 import { applyAction, createInitialState, decodeAction } from '../js/normal-duel-engine.mjs';
 import {
   CONFIG, CONFIG_JSON, FEATURE_LEN, POLICY_LEN,
-  createInferClient, fmtDuration, historyEntry, loadWasm, parseArgs
+  fmtDuration, historyEntry, loadWasm, parseArgs, verifyCheckpoint
 } from './distill-lib.mjs';
 import { createNetGuard } from './net-guard.mjs';
 
@@ -164,10 +164,22 @@ function readLedger(file) {
 function anchorProblem(rec, wantBase) {
   if (rec === null || typeof rec !== 'object' || Array.isArray(rec)) return 'is not an object';
   if (rec.base !== wantBase) return `was measured against '${rec.base}', not '${wantBase}'`;
+  for (const field of ['subjectSha256', 'baseSha256', 'subjectModelSha256', 'baseModelSha256']) {
+    // Older anchors can identify the files without having recorded the tensors.
+    if (field.endsWith('ModelSha256') && !Object.hasOwn(rec, field)) continue;
+    if (typeof rec[field] !== 'string' || !/^[a-f0-9]{64}$/i.test(rec[field])) {
+      return `has missing or invalid ${field} (${rec[field]})`;
+    }
+  }
   if (!Number.isFinite(rec.games) || rec.games <= 0) return `has no game count (${rec.games})`;
   if (!Number.isFinite(rec.scorePct)) return `has no score (${rec.scorePct})`;
   if (rec.elo !== null && !Number.isFinite(rec.elo)) return `has a non-numeric Elo (${rec.elo})`;
   return null;
+}
+
+function printRemeasure(id, base) {
+  console.error(`    node scripts/distill-compare.mjs --a ${id} --b ${base} --base ${base}`
+    + ` --ledger ${args.ledger} --games 200 ...`);
 }
 
 /**
@@ -296,12 +308,22 @@ function requireAnchors(ledger, a, b, base) {
     console.error(`  A two-arm screen measures the difference and says nothing about the level.`);
     console.error(`  Both arms can be far below '${base}' and still produce a clean, significant`);
     console.error(`  result -- that is exactly what happened on 2026-08-16 (860 games wasted).`);
-    console.error(`  Run each student against the parent first:`);
-    for (const [id] of problems) {
-      console.error(`    node scripts/distill-compare.mjs --a ${id} --b ${base} --games 200 ...`);
-    }
+    console.error('  Remeasure each listed student against the parent:');
+    for (const [id] of problems) printRemeasure(id, base);
     console.error(`  Ledger: ${args.ledger}`);
     process.exit(3);
+  }
+
+  for (const field of ['baseSha256', 'baseModelSha256']) {
+    const left = ledger[a].vsBase[field];
+    const right = ledger[b].vsBase[field];
+    if (left && right && left.toLowerCase() !== right.toLowerCase()) {
+      console.error(`REFUSED: anchors for '${a}' and '${b}' disagree on ${field} for '${base}': ${left} vs ${right}.`);
+      console.error('  Remeasure both students against the same parent checkpoint:');
+      printRemeasure(a, base);
+      printRemeasure(b, base);
+      process.exit(3);
+    }
   }
 
   // AN ANCHOR THAT SHOWS COLLAPSE IS NOT PERMISSION TO PROCEED. Requiring the anchor to
@@ -370,30 +392,33 @@ const SLOTS = Number(args.slots);
 const ledger = readLedger(args.ledger);
 const { anchorRun, other: anchoredSubject } = requireAnchors(ledger, args.a, args.b, args.base);
 
-// Bind each checkpoint label to the resident model's digest, then require that
-// digest on every batch so a reload or a misrouted request aborts the match.
-async function verifiedClient(checkpoint, url) {
-  const healthUrl = url.replace(/\/$/, '') + '/healthz';
-  const response = await fetch(healthUrl, {
-    headers: { 'x-checkpoint': checkpoint }, signal: AbortSignal.timeout(10_000)
-  });
-  if (!response.ok) throw new Error(`REFUSED: ${checkpoint} health check returned ${response.status}`);
-  const { ok, version, sha256 } = await response.json();
-  if (ok !== true || version !== checkpoint || typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)) {
-    throw new Error(`REFUSED: expected checkpoint '${checkpoint}' with a SHA-256 at ${healthUrl}, got '${version}' (${sha256})`);
-  }
-  return { sha256, ...createInferClient({ url, checkpoint, expectedSha256: sha256 }) };
-}
-
 const [clientA, clientB] = await Promise.all([
-  verifiedClient(args.a, args['infer-a'] || args.infer),
-  verifiedClient(args.b, args['infer-b'] || args.infer)
+  verifyCheckpoint({ checkpoint: args.a, url: args['infer-a'] || args.infer }),
+  verifyCheckpoint({ checkpoint: args.b, url: args['infer-b'] || args.infer })
 ]);
 if (clientA.sha256 === clientB.sha256) {
   throw new Error(`REFUSED: '${args.a}' and '${args.b}' serve the same checkpoint SHA-256 (${clientA.sha256})`);
 }
+if (clientA.modelSha256 === clientB.modelSha256) {
+  throw new Error(`REFUSED: '${args.a}' and '${args.b}' model tensors are identical even though the files differ (${clientA.modelSha256})`);
+}
+if (!anchorRun) {
+  for (const [id, client] of [[args.a, clientA], [args.b, clientB]]) {
+    const rec = ledger[id].vsBase;
+    for (const [field, live] of [['subjectSha256', client.sha256], ['subjectModelSha256', client.modelSha256]]) {
+      if (rec[field] && rec[field].toLowerCase() !== live) {
+        console.error(`REFUSED: anchor for '${id}' has ${field} ${rec[field]}, live checkpoint has ${live}.`);
+        console.error(`  Remeasure '${id}' against the parent:`);
+        printRemeasure(id, args.base);
+        process.exit(3);
+      }
+    }
+  }
+}
+console.log(`checkpoint identity verified: ${args.a} sha256=${clientA.sha256} modelSha256=${clientA.modelSha256}`
+  + `, ${args.b} sha256=${clientB.sha256} modelSha256=${clientB.modelSha256}`);
 const { wasm, memory, build } = await loadWasm();
-console.log(`distill-compare: A=${args.a} (${clientA.sha256}) vs B=${args.b} (${clientB.sha256}) at ${SIMS} sims / ${CONS} considered`);
+console.log(`distill-compare: A=${args.a} vs B=${args.b} at ${SIMS} sims / ${CONS} considered`);
 console.log(`${GAMES} games, ${SLOTS} slots, wasm ${build}\n`);
 
 /** One game in progress. `aSide` is the colour net A plays. */
@@ -589,12 +614,15 @@ if (decided > 0) {
     // which side the base was given on, so the ledger cannot be read backwards.
     const subjectRate = args.a === anchoredSubject ? rate : 1 - rate;
     const subjectElo = elo(subjectRate);
+    const [subjectClient, baseClient] = args.a === anchoredSubject ? [clientA, clientB] : [clientB, clientA];
     ledger[anchoredSubject] = {
       ...(ledger[anchoredSubject] || {}),
       vsBase: {
         base: args.base,
-        baseSha256: args.base === args.a ? clientA.sha256 : clientB.sha256,
-        subjectSha256: anchoredSubject === args.a ? clientA.sha256 : clientB.sha256,
+        baseSha256: baseClient.sha256,
+        baseModelSha256: baseClient.modelSha256,
+        subjectSha256: subjectClient.sha256,
+        subjectModelSha256: subjectClient.modelSha256,
         scorePct: +(100 * subjectRate).toFixed(1),
         elo: subjectElo === null ? null : +subjectElo.toFixed(0),
         // BOTH counts. `scorePct` is a rate over DECIDED games, while `games` is every
