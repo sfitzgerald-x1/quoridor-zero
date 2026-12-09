@@ -1,0 +1,11 @@
+{
+  "what": "One game the network played against itself, which docs/selfplay.gif shows a move at a time.",
+  "ruleset": "normal-duel-v1",
+  "network": "quoridor-zero-v1",
+  "simulations": 256,
+  "search": "the play page's own search and settings (web/src/engine-worker.js), on the processor, both sides",
+  "salt": 2028,
+  "seeds": "the search's seed for a move is (salt + 7919 x the moves already played) as an unsigned 32-bit number, with salt + 1 for the second side",
+  "outcome": "the second side (blue) wins by reaching its goal, in 58 moves",
+  "moves": [67, 13, 58, 22, 49, 31, 126, 188, 115, 99, 113, 101, 133, 181, 40, 171, 135, 108, 144, 206, 49, 32, 58, 33, 59, 34, 176, 104, 111, 33, 60, 32, 61, 41, 52, 42, 137, 95, 119, 93, 51, 41, 50, 51, 41, 52, 32, 61, 33, 62, 24, 71, 25, 70, 26, 69, 17, 78]
+}

@@ -12,7 +12,7 @@ const headers = readFileSync(new URL('../web/src/_headers', import.meta.url), 'u
 test('with no options the page adds nothing and names no other site', () => {
   const page = fillPage(template, readOptions([]), '');
   assert.ok(!page.includes('<!--build:'), 'no place for an option is left in the page');
-  for (const absent of ['rel="canonical"', 'og:url', 'og:site_name', 'class="back"', '<header']) assert.ok(!page.includes(absent), `${absent} is not in the page`);
+  for (const absent of ['rel="canonical"', 'og:url', 'og:site_name', 'class="back"', '<header class="bar"', 'quoridor-zero:results']) assert.ok(!page.includes(absent), `${absent} is not in the page`);
   assert.deepEqual([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0]), ['<script type="module" src="play.js">'], 'its one script is its own');
   // what the page links to outside its own folder: this repository and the published network, and nothing else
   const outside = [...page.matchAll(/(?:href|src)="(https?:[^"]*)"/g)].map((m) => new URL(m[1]).host);
@@ -72,6 +72,27 @@ test('an option that is not one stops the build, and so does a value that cannot
   assert.throws(() => readOptions(['--back-href', 'https://example.org/']), /go together/);
   assert.throws(() => readOptions(['--back-text', 'Back']), /go together/);
   assert.deepEqual(readOptions([]), { ...DEFAULTS });
+});
+
+test('a board of results is asked for only where the build was told of one', () => {
+  const page = fillPage(template, readOptions(['--results', 'https://example.org/results/']), '');
+  assert.equal(page.split('<meta name="quoridor-zero:results" content="https://example.org/results/" />').length, 2);
+  for (const bad of ['javascript:alert(1)', './results.json', '../elsewhere.json', '/etc/passwd', 'a b.json', '"><script>']) assert.throws(() => readOptions(['--results', bad]), /--results must/, bad);
+});
+
+test('the address of a board of results is published in the page, so it must be a plain one', () => {
+  // a name or a password in it would be published; the page adds to it, so a query or a fragment would swallow what is added
+  for (const bad of [
+    'https://user:secret@example.org/results/', 'https://user@example.org/results/',
+    'https://example.org/results/?key=1', 'https://example.org/results/?', 'https://example.org/results/#part', 'https://example.org/results/#',
+    'https://example.org/results', 'https://example.org',                    // not ending in "/"
+    'http://example.org/results/', 'http://192.168.1.5/results/', 'ftp://example.org/results/',   // not https, and not this machine
+    ' https://example.org/results/', 'https://EXAMPLE.org/results/', 'https://example.org:443/results/', 'https:\\\\example.org\\results\\'   // not written as it will be used
+  ]) assert.throws(() => readOptions(['--results', bad]), /--results must be a plain https address/, bad);
+  for (const good of ['https://example.org/', 'https://example.org/results/', 'https://example.org:8443/a/b/', 'http://localhost:8787/', 'http://127.0.0.1:8787/results/', 'http://[::1]:8787/']) {
+    assert.equal(readOptions(['--results', good]).results, good);
+    assert.equal(fillPage(template, readOptions(['--results', good]), '').split(`<meta name="quoridor-zero:results" content="${good}" />`).length, 2, good);
+  }
 });
 
 test('a template without one of its places stops the build', () => {

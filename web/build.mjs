@@ -6,6 +6,8 @@
 //   --site-name TEXT        written as og:site_name
 //   --back-href URL --back-text TEXT   a link above the title, back to wherever the page is linked from
 //   --body-end FILE         a file of HTML put in just before </body>, as it is (a host's own script, say)
+//   --results URL           the address of a board of results: the page reads URL/board and sends a finished game to
+//                           URL/games. With none, the page has no such board, asks for nothing and sends nothing.
 // It copies the page (src/), the rules engine and search (../js, ../scripts/net-guard.mjs, engine/), ONNX Runtime
 // Web (from node_modules), and the network: the published weights.bin, fetched from Hugging Face, checked against
 // its published sha256, and written as half floats. manifest.json lists what the page loads, with checksums.
