@@ -1,5 +1,9 @@
 # quoridor-zero
 
+![One whole game between two copies of the network, a move every half second, on the play page's board: blue and orange pawns race to opposite edges and each places all ten of its walls; blue wins in 58 moves.](docs/selfplay.gif)
+
+The network playing itself at 256 simulations a move ([the game](docs/selfplay.json)).
+
 AlphaZero-style self-play for a Quoridor-style board game: a rules engine in JavaScript
 and Rust/WebAssembly, Gumbel/PUCT tree search, a PyTorch training pipeline, the research
 record of how the strongest network was reached, and a local site for playing against it.
