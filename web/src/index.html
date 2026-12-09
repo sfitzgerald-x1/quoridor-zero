@@ -17,13 +17,20 @@
 <body>
 <!--build:back-->
 <main>
-  <h1>Quoridor Zero</h1>
-  <div class="layout">
+  <header class="top">
+    <!-- Shown only where the build was given a board of results and that board answers. -->
+    <button type="button" id="leadBtn" class="quiet" aria-haspopup="dialog" aria-controls="lead" hidden>Leaderboard</button>
+    <h1>Quoridor Zero</h1>
+    <button type="button" id="howBtn" class="quiet" aria-haspopup="dialog" aria-controls="how">How to play</button>
+  </header>
+  <div class="layout" id="layout" data-tab="chance">
     <section class="boardcol" aria-label="The game">
       <div class="tally" id="tallyTop"><span class="who"><i class="dot"></i><b></b></span><span class="stock" aria-label="walls left"></span></div>
       <div id="frame"><div id="board" role="application" aria-label="Quoridor board"></div></div>
       <div class="tally" id="tallyBottom"><span class="who"><i class="dot"></i><b></b></span><span class="stock" aria-label="walls left"></span></div>
       <p id="status" role="status" aria-live="polite">Setting up the board&hellip;</p>
+      <!-- One line about the leaderboard, where there is one: why this game will not count, or what became of the last. A press opens it. -->
+      <p class="after" id="after" role="status" hidden><button type="button" id="afterOpen" aria-haspopup="dialog" aria-controls="lead"><span id="afterText"></span> <span class="more">See the leaderboard</span></button></p>
       <div class="actions">
         <div class="seg" role="group" aria-label="What a tap on the board does">
           <button type="button" id="modeMove" aria-pressed="true">Move</button>
@@ -35,22 +42,33 @@
         <button type="button" id="fresh">New game</button>
       </div>
       <p class="hint" id="hint"></p>
-      <!-- Kept for what may follow a finished game (a line about its result). Empty and hidden: nothing uses it yet. -->
-      <p class="hint" id="after" hidden></p>
     </section>
-    <aside class="side">
-      <section class="card" id="netCard">
-        <h2>The network</h2>
-        <p id="netLine" role="status" aria-live="polite">Waiting to load&hellip;</p>
-        <div id="netBar" class="meter" hidden><i></i></div>
-        <button type="button" id="retry" hidden>Try again</button>
+    <!-- The network's own line: its loading, and the way back if it stops. Beside the board on a wide screen, under its controls on a narrow one. -->
+    <div class="netline" id="netCard">
+      <h2>The network</h2>
+      <p id="netLine" role="status" aria-live="polite">Waiting to load&hellip;</p>
+      <div id="netBar" class="meter" hidden><i></i></div>
+      <button type="button" id="retry" hidden>Try again</button>
+    </div>
+    <!-- On a narrow screen what follows the board is behind these; on a wide one it is all beside the board and these are not shown. -->
+    <div class="tabs" id="tabs" role="tablist" aria-label="More about this game">
+      <button type="button" role="tab" id="tab-chance" data-tab="chance" aria-controls="chanceCard" aria-selected="true">Your chance</button>
+      <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings" aria-selected="false">Settings</button>
+    </div>
+    <aside class="right">
+      <section class="card" id="chanceCard" data-pane="chance" aria-labelledby="chanceTitle">
+        <h2 id="chanceTitle">Your chance</h2>
+        <p class="chance-now"><b id="chanceNow">&ndash;</b> <span id="chanceWhen">as the network's search sees it</span></p>
+        <div class="chart" id="chart"><svg id="chartSvg" role="img" aria-labelledby="chartText" focusable="false"></svg></div>
+        <p class="sr" id="chartText">No estimate yet.</p>
+        <p class="small" id="chanceNote">Nothing to show yet: the first mark comes with the network's first move.</p>
       </section>
-      <!-- Kept for a list of results, should there be one. Empty and hidden: nothing uses it yet. -->
-      <section class="card" id="standings" hidden></section>
+    </aside>
+    <aside class="left" id="settings" data-pane="settings" aria-label="Settings">
       <section class="card">
         <h2>Strength</h2>
         <div class="kv"><label for="sims">Simulations a move</label><output id="simsOut" for="sims">64</output></div>
-        <input id="sims" type="range" min="0" max="8" step="1" value="3" />
+        <input id="sims" type="range" min="0" max="9" step="1" value="3" />
         <p class="small" id="simsNote">More simulations play stronger and slower.</p>
         <p class="small">What fewer cost: playing itself at 128 simulations a move, the network won about one game in four at 32 and about one in three at 64. At 256 it won half: no gain showed (60 games each).</p>
       </section>
@@ -63,25 +81,38 @@
         </div>
         <p class="small">Takes effect with the next new game.</p>
       </section>
-      <section class="card">
-        <h2>How the network sees it</h2>
-        <div class="gauge" id="gauge" aria-hidden="true"><i></i></div>
-        <p class="small" id="gaugeNote">Its own estimate of the game appears here after it moves.</p>
-      </section>
-      <section class="card rules">
-        <h2>Rules</h2>
-        <ul>
-          <li>Reach the far edge of the board before your opponent reaches yours.</li>
-          <li>On your turn, either step your pawn one square (not diagonally) or place one of your 10 walls.</li>
-          <li>A wall is two squares long and sits in the gaps between squares. Walls cannot cross or overlap, and no wall may cut either pawn off from its goal.</li>
-          <li>If the pawns are side by side, you may jump over your opponent, or step off their square to either side.</li>
-          <li>The same position three times, or 200 moves, is a draw.</li>
-        </ul>
-        <p class="small"><a href="https://github.com/sfitzgerald-x1/quoridor-zero/blob/main/docs/normal-duel-v1-rules.md" target="_blank" rel="noopener">The full rules</a></p>
-      </section>
     </aside>
   </div>
 </main>
+<dialog id="how" class="over" aria-labelledby="howTitle">
+  <div class="sheet">
+    <h2 id="howTitle">How to play</h2>
+    <!-- Six small boards, drawn by play.js with the board's own measures and colours; each is described in words under it. -->
+    <ol class="pics">
+      <li><div class="pic" data-pic="goal"></div><p><b>The goal.</b> Reach the far edge before the network reaches yours.</p></li>
+      <li><div class="pic" data-pic="step"></div><p><b>Your turn: step&hellip;</b> One square, never diagonally.</p></li>
+      <li><div class="pic" data-pic="wall"></div><p><b>&hellip;or place a wall.</b> Two squares long, in a gap, for good. You have ten.</p></li>
+      <li><div class="pic" data-pic="shut"></div><p><b>Not allowed.</b> A wall that shuts a pawn in, or crosses another.</p></li>
+      <li><div class="pic" data-pic="jump"></div><p><b>The jump.</b> Next to the other pawn, hop straight over it.</p></li>
+      <li><div class="pic" data-pic="hop"></div><p><b>The diagonal hop.</b> Or step to either side of it, as when the jump is blocked.</p></li>
+    </ol>
+    <!-- Under the pictures, as plain words: how it is done on this page with the hand in use, and when a game is drawn. -->
+    <p class="says"><b>On this page:</b> <span id="howHere">press a marked square to step. For a wall, press a gap between squares.</span></p>
+    <p class="says"><b>A draw:</b> the same position three times, or 200 moves.</p>
+    <div class="sheet-end split"><a href="https://github.com/sfitzgerald-x1/quoridor-zero/blob/main/docs/rules.md" target="_blank" rel="noopener">The rules</a><button type="button" id="howClose" class="primary">Close</button></div>
+  </div>
+</dialog>
+<!-- The board of results, if the build was given an address for one. -->
+<dialog id="lead" class="over" aria-labelledby="leadTitle">
+  <div class="sheet">
+    <h2 id="leadTitle">Leaderboard</h2>
+    <!-- Shown only when the board itself says it is a local trial run; a real board never says so. -->
+    <p class="sample" id="resultsTrial" hidden>Trial only: test games, not the real board</p>
+    <div id="resultsBody"></div>
+    <p class="small undo-note">Games with Undo are not counted.</p>
+    <div class="sheet-end"><button type="button" id="leadClose" class="primary">Close</button></div>
+  </div>
+</dialog>
 <footer>
   <a href="https://github.com/sfitzgerald-x1/quoridor-zero" target="_blank" rel="noopener">Code on GitHub</a>
   <a href="https://huggingface.co/scottfitz/quoridor-zero-v1" target="_blank" rel="noopener">The network on Hugging Face</a>

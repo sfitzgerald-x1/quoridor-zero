@@ -1,5 +1,7 @@
 # normal-duel-v1 rules contract
 
+To learn the game, read [How to play Quoridor](rules.md). This page is the exact contract for implementers.
+
 - **Ruleset id:** `normal-duel-v1`
 - **Contract version:** `1.0.0`
 - **Status:** normative Stage 0 contract

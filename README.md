@@ -53,7 +53,8 @@ See [`web/README.md`](web/README.md).
 
 ## The game
 
-`normal-duel-v1`, specified in [`docs/normal-duel-v1-rules.md`](docs/normal-duel-v1-rules.md):
+`normal-duel-v1`, specified in [`docs/normal-duel-v1-rules.md`](docs/normal-duel-v1-rules.md)
+(for players: [how to play](docs/rules.md)):
 a 9×9 board, one pawn each on opposite edges, 10 walls each. A turn is a pawn step (with
 jumps over the adjacent opponent) or a wall placement, and no wall may cut either pawn
 off from its goal row. First pawn to the far edge wins; threefold repetition and a

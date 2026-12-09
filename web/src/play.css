@@ -1,4 +1,6 @@
 /* Quoridor Zero, the play page. Everything it needs is in this folder. */
+/* What is hidden is not shown, whatever else a rule below says of how it is laid out. */
+[hidden] { display: none !important; }
 :root {
   --ground: #03050b; --ink: #f4f6fa; --text: #d6dbe3; --muted: #8d98ad; --amber: #ffb060; --link: #f0ddc8;
   --hair: rgba(250, 225, 195, 0.14);
@@ -15,17 +17,27 @@ a { color: var(--link); text-decoration: none; border-bottom: 1px solid rgba(255
 a:hover { color: var(--amber); border-color: rgba(255, 176, 96, 0.95); }
 :focus-visible { outline: 2px solid rgba(255, 176, 96, 0.85); outline-offset: 2px; border-radius: 3px; }
 
-.bar { max-width: 1040px; margin: 0 auto; padding: 18px 24px 0; font: 12px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.bar { max-width: 1180px; margin: 0 auto; padding: 18px 24px 0; font: 12px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .bar a { color: var(--muted); border: 0; display: inline-block; padding: 8px 0; }
 .bar a:hover { color: var(--amber); }
-main { max-width: 1040px; margin: 0 auto; padding: 6px 24px 24px; }
+main { max-width: 1180px; margin: 0 auto; padding: 6px 24px 24px; }
 body > main:first-child { padding-top: 30px; }   /* no link above the title: it takes the room the link would have had */
-h1 { margin: 0 0 18px; color: var(--ink); font: 300 clamp(1.6rem, 4.4vw, 2.3rem)/1.15 var(--serif); letter-spacing: 0.06em; }
+h1 { margin: 0; color: var(--ink); font: 300 clamp(1.6rem, 4.4vw, 2.3rem)/1.15 var(--serif); letter-spacing: 0.06em; }
 h2 { margin: 0 0 8px; color: var(--muted); font: 12px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; }
 
-/* The board is as large as leaves its controls on the screen with it. */
-.layout { --board: clamp(320px, calc(100vh - 300px), 560px); display: grid; grid-template-columns: minmax(0, var(--board)) minmax(260px, 1fr); gap: 36px; align-items: start; }
-.boardcol { min-width: 0; }
+/* The title over the middle of the page, with the way to the rules at its right. */
+.top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 0 0 14px; }
+.top h1 { grid-column: 2; text-align: center; }
+.top #leadBtn { grid-column: 1; justify-self: start; } .top #howBtn { grid-column: 3; justify-self: end; }
+.top button { min-width: 122px; }                 /* the two are twins */
+
+/* The board in the middle, as large as leaves its controls on the screen with it; the settings to its left;
+   the chance to its right. (The leaderboard is a card of its own, behind a button.) */
+.layout { --board: clamp(320px, calc(100vh - 304px), 560px); display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, var(--board)) minmax(240px, 1fr);
+  grid-template-areas: "net board right" "left board right"; grid-template-rows: auto 1fr; gap: 0 32px; align-items: start; }
+.left { grid-area: left; min-width: 0; } .boardcol { grid-area: board; min-width: 0; } .right { grid-area: right; min-width: 0; }
+.netline { grid-area: net; min-width: 0; } .tabs { grid-area: tabs; }
+.right > .card:first-child { border-top: 0; padding-top: 4px; }
 
 /* who is who, and the walls each still holds */
 .tally { display: flex; justify-content: space-between; align-items: center; min-height: 30px; padding: 0 2px; font-size: 14px; color: var(--muted); }
@@ -74,6 +86,7 @@ button:hover:not(:disabled) { border-color: rgba(255, 176, 96, 0.7); color: var(
 button:disabled { opacity: 0.4; cursor: default; }
 button.primary { background: var(--amber); border-color: var(--amber); color: #1a1206; font-weight: 600; }
 button.arm { border-color: var(--amber); color: var(--amber); }
+button.quiet { background: transparent; color: var(--muted); font-size: 14px; }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin-left: -1px; }
 .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
@@ -82,40 +95,180 @@ button.arm { border-color: var(--amber); color: var(--amber); }
 .seg.wide { display: flex; } .seg.wide button { flex: 1; }
 .hint { margin: 10px 2px 0; color: var(--muted); font-size: 14px; min-height: 1.5em; }
 
-.side { display: grid; gap: 0; }
+/* the network's own line: a card of its own beside the board; on a narrow screen one line under the board's controls */
+.netline { padding: 4px 0 16px; }
+.netline p { margin: 0; }
+
+/* the tabs: only on a narrow screen (see the end of this file) */
+.tabs { display: none; margin: 14px 0 0; border-bottom: 1px solid var(--hair); }
+.tabs button { flex: 1; min-height: 44px; padding: 0 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font: 12px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.tabs button[aria-selected="true"] { color: var(--amber); border-bottom-color: var(--amber); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .card { padding: 14px 0 16px; border-top: 1px solid var(--hair); }
 .card p { margin: 0; }
 .small { color: var(--muted); font-size: 14px; }
 .card .small { margin-top: 8px; }
 .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .kv output { font: 15px/1 var(--mono); color: var(--ink); }
-input[type="range"] { width: 100%; margin: 12px 0 0; accent-color: var(--amber); height: 28px; }
+input[type="range"] { width: 100%; margin: 4px 0 0; accent-color: var(--amber); height: 44px; }
 .meter { height: 4px; margin-top: 10px; background: rgba(250, 225, 195, 0.12); border-radius: 2px; overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--amber); transition: width 0.15s linear; }
 #netLine.bad { color: #ff9c8a; }
 #retry { margin-top: 10px; }
-.gauge { height: 10px; border-radius: 5px; background: var(--net); overflow: hidden; opacity: 0.3; }
-.gauge.live { opacity: 1; }
-.gauge i { display: block; height: 100%; width: 50%; background: var(--you); transition: width 0.3s ease; }
-.rules ul { margin: 0; padding-left: 1.15em; font-size: 14.5px; color: var(--text); }
-.rules li { margin: 0 0 0.45em; }
+/* your chance, move by move */
+.chance-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 14px; }
+.chance-now b { font: 300 2.1rem/1 var(--serif); color: var(--ink); letter-spacing: 0.02em; min-width: 2.2em; }
+.chart { margin-top: 10px; }
+.chart svg { display: block; width: 100%; height: 132px; overflow: visible; }
+.chart .grid { stroke: rgba(250, 225, 195, 0.12); stroke-width: 1; }
+.chart .half { stroke: rgba(250, 225, 195, 0.38); stroke-width: 1; stroke-dasharray: 3 4; }
+.chart .area { fill: rgba(255, 176, 96, 0.13); }
+.chart .line { fill: none; stroke: var(--you); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .pt { fill: var(--you); }
+.chart .now { fill: var(--you); stroke: var(--ink); stroke-width: 2; }
+.chart .end { fill: var(--ground); stroke: var(--ink); stroke-width: 2; }
+.chart .endline { stroke: rgba(244, 246, 250, 0.45); stroke-width: 1.5; stroke-dasharray: 2 4; fill: none; }
+.chart text { font: 10px var(--mono); fill: var(--muted); }
 
-footer { max-width: 1040px; margin: 0 auto; padding: 18px 24px 48px; display: flex; flex-wrap: wrap; gap: 10px 22px; font: 12px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+/* a board of results */
+.sample { display: inline-block; margin: 0 0 10px; padding: 3px 8px; border: 1px dashed rgba(255, 176, 96, 0.55); border-radius: 4px; color: var(--amber); font: 11px/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.res h3, .sheet h3 { margin: 14px 0 6px; color: var(--muted); font: 11px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; }
+.res h3:first-child { margin-top: 2px; }
+.res .none { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.card p.sample { margin: 0 0 14px; }
+.after { margin: -14px 0 -4px; }    /* the line is a button 44 tall for a finger; it takes the room of one line of words */
+.after button { display: block; width: 100%; min-height: 44px; padding: 6px 2px; border: 0; background: transparent; text-align: left; color: var(--amber); font-size: 14px; line-height: 1.4; }
+.after .more { white-space: nowrap; color: var(--link); border-bottom: 1px solid rgba(240, 221, 200, 0.45); }
+.after .more::after { content: " \203A"; }
+.res table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.res td { padding: 5px 0; border-top: 1px solid rgba(250, 225, 195, 0.07); vertical-align: baseline; }
+.res tr:first-child td { border-top: 0; }
+.res td.n { text-align: right; white-space: nowrap; padding-left: 10px; color: var(--muted); font: 13px/1.3 var(--mono); }
+.res td.place { overflow-wrap: anywhere; }
+.res .sub { margin-top: 1px; color: var(--muted); font: 12.5px/1.4 var(--mono); }
+.res .won { color: var(--you); } .res .lost { color: var(--net); }
+.res .mine td { color: var(--ink); } .res .mine td.place::before { content: "Your game: "; color: var(--amber); }
+.res .share { height: 3px; margin-top: 4px; background: rgba(111, 183, 201, 0.35); border-radius: 2px; overflow: hidden; }
+.res .share i { display: block; height: 100%; background: var(--you); }
+
+/* how to play: a card over the page */
+dialog.over { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid rgba(250, 225, 195, 0.25); border-radius: 10px; background: #0b101a; color: var(--text); overflow: auto; }
+dialog.over:focus { outline: none; }
+dialog.over::backdrop { background: rgba(2, 3, 8, 0.72); }
+.sheet { padding: 20px 22px 18px; }
+.sheet h2 { font: 300 1.5rem/1.2 var(--serif); letter-spacing: 0.04em; text-transform: none; color: var(--ink); margin: 0 0 12px; }
+.sheet ul { margin: 0; padding-left: 1.15em; font-size: 15px; }
+.sheet li { margin: 0 0 0.5em; }
+.sheet-end { display: flex; justify-content: flex-end; margin-top: 14px; }
+.sheet-end.split { justify-content: space-between; align-items: center; }
+.sheet-end.split a { display: inline-flex; align-items: center; min-height: 44px; border: 0; text-decoration: underline; text-decoration-color: rgba(240, 221, 200, 0.5); text-underline-offset: 4px; }
+.sheet .undo-note { margin: 14px 0 0; font-size: 13.5px; }
+.sheet .sample { margin-bottom: 12px; }
+
+/* how to play: five small pictures of the board, each with a line; then how it is done here */
+/* Six pictures, each with its line under it: three across and two down where there is room, two across and three down
+   on a narrow screen. Then plain words. */
+dialog#how { width: min(600px, calc(100vw - 24px)); }
+.pics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; }
+.pics li { margin: 0; }
+.pics p { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: var(--text); }
+.pics b { color: var(--ink); font-weight: 600; }
+.sheet .says { margin: 12px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--text); } .sheet .says b { color: var(--ink); font-weight: 600; }
+.pics + .says { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.pic { background: var(--felt); border: 1px solid var(--hair); border-radius: 6px; padding: 5px; }
+.pic svg { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.pic .q { fill: var(--square); } .pic .q.far-you { fill: #4a3722; } .pic .q.far-net { fill: #213a44; }
+.pic .you { fill: var(--you); } .pic .net { fill: var(--net); }
+.pic .to { fill: none; stroke: var(--you); stroke-width: 0.07; stroke-dasharray: 0.12 0.1; }
+.pic .dot { fill: var(--you); opacity: 0.9; }
+.pic .way { fill: none; stroke: var(--you); stroke-width: 0.1; stroke-linecap: round; stroke-linejoin: round; }
+.pic .edge { fill: none; stroke: var(--muted); stroke-width: 0.12; stroke-linecap: round; stroke-linejoin: round; }
+.pic .no { fill: rgba(255, 120, 100, 0.2); stroke: #ff8a78; stroke-width: 0.06; stroke-dasharray: 0.16 0.1; }
+.pic .cross { stroke: #ff8a78; stroke-width: 0.14; stroke-linecap: round; }
+
+/* the leaderboard: who has won, as bars with their numbers beside them in words */
+.bars { display: grid; gap: 12px; margin: 2px 0 0; }
+.bars .what { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--text); }
+.bars .what span { color: var(--muted); font: 12.5px/1.5 var(--mono); white-space: nowrap; }
+.bar3 { display: flex; height: 14px; margin-top: 5px; border-radius: 3px; overflow: hidden; background: rgba(250, 225, 195, 0.08); }
+.bar3 i { display: block; height: 100%; min-width: 0; }
+.bar3 .p { background: var(--you); } .bar3 .o { background: rgba(250, 225, 195, 0.16); } .bar3 .d { background: #7c8698; }
+.bar3 .g, .key .g { background-color: #2f4a54; background-image: radial-gradient(rgba(111, 183, 201, 0.95) 1px, transparent 1.5px); background-size: 5px 5px; } .bar3 .n { background: var(--net); background-image: repeating-linear-gradient(135deg, rgba(3, 5, 11, 0.28) 0 2px, transparent 2px 6px); }
+.bar3 i + i { box-shadow: inset 2px 0 0 #0b101a; }
+.bars .nums { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.bars .nums b { font-weight: 500; } .bars .nums .p { color: var(--you); } .bars .nums .n { color: var(--net); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; font-size: 12.5px; color: var(--muted); }
+.key i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.key .p { background: var(--you); } .key .d { background: #7c8698; } .key .n { background: var(--net); background-image: repeating-linear-gradient(135deg, rgba(3, 5, 11, 0.28) 0 2px, transparent 2px 6px); }
+
+footer { max-width: 1180px; margin: 0 auto; padding: 18px 24px 48px; display: flex; flex-wrap: wrap; gap: 10px 22px; font: 12px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
 footer a { color: var(--muted); border: 0; }
 footer a:hover { color: var(--amber); }
 
-@media (max-width: 860px) {
-  .layout { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+/* Not wide enough for three columns: the board, and everything else in one column beside it. */
+@media (max-width: 1099px) {
+  .layout { grid-template-columns: minmax(0, var(--board)) minmax(260px, 1fr); grid-template-areas: "board net" "board right" "board left"; grid-template-rows: auto auto 1fr; }
+  .right > .card:first-child { border-top: 1px solid var(--hair); padding-top: 14px; }
+}
+/* What a narrow screen and a phone held sideways share: the network's line is one line under the controls, and what
+   was beside the board is behind three tabs. (With class "stacked" on the layout, everything is simply one after
+   another instead.) */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .netline { margin: 12px 2px 0; padding: 10px 0 0; border-top: 1px solid var(--hair); color: var(--muted); font-size: 14px; }
+  .netline h2 { display: none; }
+  .layout:not(.stacked) .tabs { display: flex; }
+  .layout:not(.stacked) [data-pane] { display: none; }
+  .layout[data-tab="chance"] [data-pane="chance"], .layout[data-tab="settings"] [data-pane="settings"] { display: block; }
+  .layout:not(.stacked) [data-pane].card { border-top: 0; }
+  .layout:not(.stacked) [data-pane].card > h2:first-child { display: none; }      /* the tab already says it */
+  .layout:not(.stacked) .left > .card:first-child { border-top: 0; }
+  .layout.stacked .right > .card:first-child { border-top: 1px solid var(--hair); padding-top: 14px; margin-top: 14px; }
+}
+/* A narrow screen: the board first and the full width. */
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "board" "net" "tabs" "right" "left"; grid-template-rows: none; }
   .boardcol { max-width: clamp(320px, calc(100vh - 250px), 560px); width: 100%; margin: 0 auto; }
+  .netline, .tabs, .right, .left { max-width: clamp(320px, calc(100vh - 250px), 560px); width: 100%; margin-left: auto; margin-right: auto; }
 }
 @media (max-width: 480px) {
-  .bar { padding: 8px 12px 0; }
-  body > main:first-child { padding-top: 18px; }
-  main { padding: 0 12px 16px; }
-  h1 { margin-bottom: 8px; font-size: 1.45rem; }
-  footer { padding: 14px 12px 40px; }
+  .bar { padding: 8px 10px 0; }
+  body > main:first-child { padding-top: 10px; }
+  main { padding: 0 8px 16px; }
+  .top { margin-bottom: 6px; }
+  footer { padding: 14px 10px 40px; }
   .actions { gap: 6px; }
   .actions:has(#place:not([hidden])) #fresh { display: none; }   /* room for Place wall on one row */
   button { padding: 0 11px; }
   .tally { font-size: 13.5px; }
+  .sheet { padding: 16px 14px 14px; }
+  .top { gap: 6px; } .top button { min-width: 92px; padding: 0 6px; font-size: 13px; } h1 { font-size: 1.12rem; letter-spacing: 0.03em; }
+  .sheet h2 { margin-bottom: 8px; } .sheet-end { margin-top: 8px; }
+}
+/* How to play on a narrow screen: two across, three down. */
+@media (max-width: 720px) {
+  .pics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; }
+  .pic { max-width: 96px; }
+  .pics p { margin: 4px 0 0; font-size: 13px; line-height: 1.35; }
+  .sheet .says { font-size: 13.5px; line-height: 1.38; margin-top: 6px; } .pics + .says { margin-top: 10px; padding-top: 9px; }
+}
+/* A phone held sideways: the board as tall as the screen leaves it, its tallies and controls and the network's line
+   beside it, the tabs and what is behind them below. The board's column is taken apart so that its pieces can
+   be set out in the page's own grid. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  body { --above: 60px; } body:has(> .bar) { --above: 86px; }                     /* the title's row, and the link above it if there is one */
+  body > main:first-child, main { padding: 4px 10px 12px; }
+  .bar { padding: 2px 10px 0; } .bar a { padding: 4px 0; }
+  .top { margin: 0 0 4px; } h1 { font-size: 1.15rem; }
+  .boardcol { display: contents; }
+  .layout { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; grid-template-rows: auto auto auto auto auto auto auto 1fr auto auto auto;
+    grid-template-areas: "frame top" "frame bottom" "frame status" "frame after" "frame actions" "frame hint" "frame net" "frame ." "tabs tabs" "right right" "left left"; }
+  #frame { grid-area: frame; width: calc(100vh - var(--above)); width: calc(100dvh - var(--above)); max-width: 52vw; margin: 0; padding: 6px; }
+  #tallyTop { grid-area: top; } #tallyBottom { grid-area: bottom; } #status { grid-area: status; margin: 4px 2px 6px; }
+  .actions { grid-area: actions; } #hint { grid-area: hint; margin-top: 6px; } #after { grid-area: after; margin: 0 2px 6px; }
+  .netline { margin: 8px 2px 0; padding-top: 6px; }
+  .netline, .tabs, .right, .left { max-width: none; }
+  dialog#how { width: min(790px, calc(100vw - 20px)); } .sheet { padding: 12px 14px 10px; } .sheet h2 { margin-bottom: 6px; font-size: 1.25rem; }
+  .pics { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; } .pic { max-width: 92px; } .pics p { font-size: 12px; line-height: 1.3; margin-top: 4px; }
+  .sheet .says { margin-top: 5px; font-size: 12.5px; line-height: 1.3; } .pics + .says { margin-top: 8px; padding-top: 6px; }
+  .sheet-end { margin-top: 0; }
 }

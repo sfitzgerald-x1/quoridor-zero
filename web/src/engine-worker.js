@@ -178,7 +178,7 @@ async function init(o) {
       else { session.release?.(); session = gpu.session; batchWidth = gpu.batch; }
     } catch { session = gpu.session; batchWidth = gpu.batch; }
   }
-  post({ type: 'ready', backend, threads, batch: batchWidth, evalsPerSec, loadMs: tLoaded - t0, startMs: now() - tLoaded, bytes: total, selfTest: worst });
+  post({ type: 'ready', model: man.model.name, backend, threads, batch: batchWidth, evalsPerSec, loadMs: tLoaded - t0, startMs: now() - tLoaded, bytes: total, selfTest: worst });
 }
 // A browser that never answers the question "is there a graphics processor?" is taken to have none.
 const ADAPTER_WAIT = 5000;
@@ -200,7 +200,7 @@ async function think(m) {
   let state = rules.createInitialState(CONFIG);
   for (const code of m.codes) state = rules.applyAction(CONFIG, state, rules.decodeAction(CONFIG, code));
   if (state.outcome.kind !== 'ongoing') throw new Error('the game is already over');
-  const sims = Math.max(1, Math.min(4096, Math.trunc(m.sims)));
+  const sims = Math.max(1, Math.min(8192, Math.trunc(m.sims)));
   const search = new eng.NormalDuelSearch(JSON.stringify(CONFIG), JSON.stringify(state),
     JSON.stringify({ simulations: sims, maxConsidered: rootWidth(sims), cPuct: 1.25, seed: m.seed >>> 0 }));
   const guard = createNetGuard(POLICY);
